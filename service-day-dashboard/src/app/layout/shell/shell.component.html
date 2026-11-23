@@ -1,7 +1,7 @@
 <div class="frame" [class.frame--open]="menuOpen" [class.frame--employee]="user.role === 'employee'">
   <aside class="sidebar" id="sidebar" aria-label="Main navigation">
     <a class="brand" [routerLink]="nav[0].link">
-      <span class="brand__mark"><app-icon name="heart"></app-icon></span>
+      <span class="brand__mark" aria-hidden="true"><img src="service-day-logo.png" alt="" /></span>
       <span class="brand__name">Service Day<small>CSR dashboard</small></span>
     </a>
 
