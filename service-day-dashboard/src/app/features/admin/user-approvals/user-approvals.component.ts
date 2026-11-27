@@ -1,12 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { User } from '../../../core/models';
 import { ApprovalHistoryEntry, ToastService, UserService } from '../../../core/services';
 
+/**
+ * Provides the user approvals feature for the application.
+ */
 @Component({
   standalone: false,
   selector: 'app-user-approvals',
   templateUrl: './user-approvals.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .message-field { display: grid; gap: 8px; margin-bottom: 18px; color: var(--text-secondary, #5c6575); font-size: 13px; }
     .message-field textarea { width: 100%; resize: vertical; }
@@ -32,10 +36,19 @@ export class UserApprovalsComponent implements OnInit {
   decisionMessage = '';
   historyPeriod: 'day' | 'week' | 'month' = 'day';
 
-  constructor(private usersApi: UserService, private toast: ToastService) {}
+/**
+ * Creates this class and sets up its dependencies.
+ */
+    constructor(private usersApi: UserService, private toast: ToastService) {}
 
-  ngOnInit(): void { this.load(); this.loadHistory(); }
+/**
+ * Runs the ng on init lifecycle task.
+ */
+    ngOnInit(): void { this.load(); this.loadHistory(); }
 
+  /**
+   * Returns approval history matching the selected search and decision filters.
+   */
   get filteredHistory(): ApprovalHistoryEntry[] {
     const now = new Date();
     return this.history.filter(item => {
@@ -51,7 +64,10 @@ export class UserApprovalsComponent implements OnInit {
     });
   }
 
-  decide(user: User, decision: 'approved' | 'rejected'): void {
+/**
+ * Submits the selected approval or rejection decision for an account.
+ */
+    decide(user: User, decision: 'approved' | 'rejected'): void {
     this.busyId = user.id;
     const request = decision === 'approved'
       ? this.usersApi.approve(user.id, this.decisionMessage)
@@ -64,11 +80,17 @@ export class UserApprovalsComponent implements OnInit {
         this.loadHistory();
         this.toast.success(`${user.name} ${decision === 'approved' ? 'was approved' : 'was rejected'}.`);
       },
-      error: (e: HttpErrorResponse) => { this.busyId = ''; this.error = e.error?.message ?? 'Unable to save this decision.'; }
+      error: (e: HttpErrorResponse) => {
+        this.busyId = '';
+        this.error = e.error?.message ?? 'Unable to save this decision.';
+      }
     });
   }
 
-  deletePendingUser(user: User): void {
+/**
+ * Deletes the selected pending account.
+ */
+    deletePendingUser(user: User): void {
     if (!window.confirm(`Permanently delete the account for ${user.name}? This account will be removed and cannot sign in or be used again.`)) return;
     this.busyId = user.id;
     this.usersApi.deleteUser(user.id).subscribe({
@@ -78,11 +100,17 @@ export class UserApprovalsComponent implements OnInit {
         this.loadHistory();
         this.toast.success(`Account for ${user.name} was permanently deleted.`);
       },
-      error: (e: HttpErrorResponse) => { this.busyId = ''; this.error = e.error?.message ?? 'Unable to delete this account.'; }
+      error: (e: HttpErrorResponse) => {
+        this.busyId = '';
+        this.error = e.error?.message ?? 'Unable to delete this account.';
+      }
     });
   }
 
-  deleteHistory(item: ApprovalHistoryEntry): void {
+/**
+ * Deletes the selected approval history entry.
+ */
+    deleteHistory(item: ApprovalHistoryEntry): void {
     if (!window.confirm(`Permanently delete the account and history record for ${item.name}? This account will be removed and cannot sign in or be used again.`)) return;
     this.busyId = item.id;
     this.usersApi.deleteApprovalHistory(item.id).subscribe({
@@ -92,21 +120,42 @@ export class UserApprovalsComponent implements OnInit {
         this.busyId = '';
         this.toast.success(`Account and history for ${item.name} permanently deleted.`);
       },
-      error: (e: HttpErrorResponse) => { this.busyId = ''; this.error = e.error?.message ?? 'Unable to delete this history record.'; }
+      error: (e: HttpErrorResponse) => {
+        this.busyId = '';
+        this.error = e.error?.message ?? 'Unable to delete this history record.';
+      }
     });
   }
 
-  private loadHistory(): void {
+/**
+ * Loads approval decisions and updates the history view.
+ */
+    private loadHistory(): void {
     this.usersApi.getApprovalHistory().subscribe({
-      next: history => { this.history = history; this.historyLoading = false; },
-      error: (e: HttpErrorResponse) => { this.historyLoading = false; this.error = e.error?.message ?? 'Unable to load approval history.'; }
+      next: history => {
+        this.history = history;
+        this.historyLoading = false;
+      },
+      error: (e: HttpErrorResponse) => {
+        this.historyLoading = false;
+        this.error = e.error?.message ?? 'Unable to load approval history.';
+      }
     });
   }
 
-  private load(): void {
+/**
+ * Loads the data required for the current view.
+ */
+    private load(): void {
     this.usersApi.getPendingUsers().subscribe({
-      next: users => { this.users = users; this.loading = false; },
-      error: (e: HttpErrorResponse) => { this.loading = false; this.error = e.error?.message ?? 'Unable to load approval requests.'; }
+      next: users => {
+        this.users = users;
+        this.loading = false;
+      },
+      error: (e: HttpErrorResponse) => {
+        this.loading = false;
+        this.error = e.error?.message ?? 'Unable to load approval requests.';
+      }
     });
   }
 }

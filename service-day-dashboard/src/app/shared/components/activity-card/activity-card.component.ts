@@ -19,13 +19,31 @@ export class ActivityCardComponent {
   @Output() details = new EventEmitter<Activity>();
   @Output() blockedRegister = new EventEmitter<void>();
 
+  /**
+   * Returns the current activity status for display.
+   */
   get status() { return getStatus(this.activity, this.now); }
+  /**
+   * Returns the number of participant places still available.
+   */
   get left() { return slotsLeft(this.activity); }
+  /**
+   * Returns the activity participant-capacity percentage.
+   */
   get percent() { return utilisation(this.activity); }
+  /**
+   * Formats the activity registration deadline as a time remaining.
+   */
   get cutoffText() { return timeUntil(this.activity.cutoffAt, this.now); }
+  /**
+   * Reports whether registration is available for this activity.
+   */
   get canRegister() { return !this.readOnly && this.status === 'open' && !this.registered; }
 
-  onRegister(): void {
+/**
+ * Emits a registration request, or notifies the parent when approval is pending.
+ */
+    onRegister(): void {
     if (this.pendingApproval) {
       this.blockedRegister.emit();
       return;

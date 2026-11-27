@@ -1,3 +1,6 @@
+/**
+ * Describes registration status data used by the application.
+ */
 export type RegistrationStatus = 'registered' | 'cancelled';
 
 /** An employee's registration for an activity, enriched by the back-end for display. */

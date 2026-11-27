@@ -3,6 +3,9 @@ import { ActivityStatus } from '../../../core/models';
 
 const LABELS: Record<ActivityStatus, string> = { open: 'Open', full: 'Full', closed: 'Registration closed', completed: 'Completed' };
 
+/**
+ * Displays a readable label for an activity status.
+ */
 @Component({
   standalone: false,
   selector: 'app-status-badge',
@@ -11,5 +14,8 @@ const LABELS: Record<ActivityStatus, string> = { open: 'Open', full: 'Full', clo
 })
 export class StatusBadgeComponent {
   @Input({ required: true }) status!: ActivityStatus;
+  /**
+   * Returns the display label for the current status.
+   */
   get label(): string { return LABELS[this.status]; }
 }

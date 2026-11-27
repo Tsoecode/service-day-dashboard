@@ -1,5 +1,8 @@
+<!-- Presents an activity summary with its registration action. -->
 <article class="act">
-  <img *ngIf="activity.imageUrl" class="act__image" [src]="activity.imageUrl" [alt]="activity.title" loading="lazy" decoding="async" />
+  @if (activity.imageUrl) {
+    <img class="act__image" [src]="activity.imageUrl" [alt]="activity.title" loading="lazy" decoding="async" />
+  }
   <header class="act__head">
     <span class="act__type">{{ activity.serviceType }}</span>
     <app-status-badge [status]="status"></app-status-badge>
@@ -19,9 +22,13 @@
   </div>
   <footer class="act__actions">
     <button type="button" class="btn btn--ghost" (click)="details.emit(activity)">Details</button>
-    <span class="chip chip--ok" *ngIf="registered"><app-icon name="check"></app-icon>Registered</span>
-    <button type="button" class="btn btn--primary" *ngIf="!registered" [disabled]="!canRegister && !pendingApproval" (click)="onRegister()">
-      {{ status === 'full' ? 'Full' : status === 'open' ? 'Register' : 'Closed' }}
-    </button>
+    @if (registered) {
+      <span class="chip chip--ok"><app-icon name="check"></app-icon>Registered</span>
+    }
+    @if (!registered) {
+      <button type="button" class="btn btn--primary" [disabled]="!canRegister && !pendingApproval" (click)="onRegister()">
+        {{ status === 'full' ? 'Full' : status === 'open' ? 'Register' : 'Closed' }}
+      </button>
+    }
   </footer>
 </article>

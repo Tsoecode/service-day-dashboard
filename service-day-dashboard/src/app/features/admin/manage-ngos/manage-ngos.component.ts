@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { AbstractControl, FormBuilder, ValidationErrors, Validators } from '@angular/forms';
 import { combineLatest, map } from 'rxjs';
 import { Activity, ActivityInput, SERVICE_TYPES, getStatus, toLocalInput } from '../../../core/models';
@@ -15,10 +15,14 @@ function scheduleValidator(group: AbstractControl): ValidationErrors | null {
   return Object.keys(errors).length ? errors : null;
 }
 
+/**
+ * Provides the manage ngos feature for the application.
+ */
 @Component({
   standalone: false,
   selector: 'app-manage-ngos',
   templateUrl: './manage-ngos.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './manage-ngos.component.scss'
 })
 export class ManageNgosComponent {
@@ -50,17 +54,26 @@ export class ManageNgosComponent {
     }))
   );
 
-  constructor(
+/**
+ * Creates this class and sets up its dependencies.
+ */
+    constructor(
     private fb: FormBuilder, private activities: ActivityService, private clock: ClockService,
     private search: SearchService, private toast: ToastService
   ) {}
 
-  invalid(name: string): boolean {
+/**
+ * Checks whether the named form control currently has validation errors.
+ */
+    invalid(name: string): boolean {
     const c = this.form.get(name)!;
     return c.invalid && (c.touched || c.dirty);
   }
 
-  onImageSelected(event: Event): void {
+/**
+ * Loads the selected image file and prepares it for the activity form.
+ */
+    onImageSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
@@ -83,11 +96,17 @@ export class ManageNgosComponent {
     reader.readAsDataURL(file);
   }
 
-  removeImage(): void {
+/**
+ * Clears the selected activity image.
+ */
+    removeImage(): void {
     this.form.controls.imageUrl.setValue('');
   }
 
-  openCreate(): void {
+/**
+ * Opens a blank form for creating an activity.
+ */
+    openCreate(): void {
     this.editing = null;
     this.serverError = '';
     const start = new Date(Date.now() + 14 * 86400_000);
@@ -101,7 +120,10 @@ export class ManageNgosComponent {
     this.formOpen = true;
   }
 
-  openEdit(a: Activity): void {
+/**
+ * Opens the activity form populated with the selected activity.
+ */
+    openEdit(a: Activity): void {
     this.editing = a;
     this.serverError = '';
     this.form.reset({
@@ -111,7 +133,10 @@ export class ManageNgosComponent {
     this.formOpen = true;
   }
 
-  save(): void {
+/**
+ * Validates and saves the activity form.
+ */
+    save(): void {
     this.serverError = '';
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     const v = this.form.getRawValue();
@@ -134,7 +159,10 @@ export class ManageNgosComponent {
     });
   }
 
-  confirmDelete(): void {
+/**
+ * Deletes the selected activity after confirmation.
+ */
+    confirmDelete(): void {
     if (!this.deleting) return;
     const a = this.deleting;
     this.saving = true;
@@ -144,5 +172,8 @@ export class ManageNgosComponent {
     });
   }
 
-  trackById(_: number, a: Activity): string { return a.id; }
+/**
+ * Returns the registration ID for efficient list rendering.
+ */
+    trackById(_: number, a: Activity): string { return a.id; }
 }

@@ -1,14 +1,18 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { combineLatest, map } from 'rxjs';
 import { Activity, getStatus, slotsLeft } from '../../../core/models';
 import { ActivityService, AuthService, ClockService, NotificationService, RegistrationService, SearchService } from '../../../core/services';
 import { BarDatum } from '../../../shared/components/bar-chart/bar-chart.component';
 import { RegistrationFlow } from '../services/registration-flow.service';
 
+/**
+ * Provides the employee dashboard feature for the application.
+ */
 @Component({
   standalone: false,
   selector: 'app-employee-dashboard',
   templateUrl: './dashboard.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './dashboard.component.scss'
 })
 export class EmployeeDashboardComponent {
@@ -44,7 +48,10 @@ export class EmployeeDashboardComponent {
     })
   );
 
-  constructor(
+/**
+ * Creates this class and sets up its dependencies.
+ */
+    constructor(
     private activities: ActivityService, private registrations: RegistrationService, private clock: ClockService,
     private search: SearchService, private notifications: NotificationService, private flow: RegistrationFlow,
     auth: AuthService
@@ -53,7 +60,10 @@ export class EmployeeDashboardComponent {
     this.pendingApproval = auth.user?.status === 'unapproved';
   }
 
-  confirm(activity: Activity): void {
+/**
+ * Confirms the requested activity action before applying it.
+ */
+    confirm(activity: Activity): void {
     if (this.pendingApproval) {
       this.showApprovalModal = true;
       this.selected = null;
@@ -66,7 +76,10 @@ export class EmployeeDashboardComponent {
     });
   }
 
-  onAction(activity: Activity, registered: boolean, status: string): void {
+/**
+ * Chooses the appropriate registration action for the activity state.
+ */
+    onAction(activity: Activity, registered: boolean, status: string): void {
     if (!registered && status === 'open' && this.pendingApproval) {
       this.showApprovalModal = true;
       return;
@@ -74,5 +87,8 @@ export class EmployeeDashboardComponent {
     this.selected = activity;
   }
 
-  trackById(_: number, a: Activity): string { return a.id; }
+/**
+ * Returns the registration ID for efficient list rendering.
+ */
+    trackById(_: number, a: Activity): string { return a.id; }
 }

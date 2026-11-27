@@ -15,6 +15,9 @@ export class SyncService {
     fromEvent<StorageEvent>(window, 'storage').pipe(filter(e => e.key === 'sdd-db-v1'))
   ).pipe(share());
 
-  refresh(): void { this.manual$.next(); }
+/**
+ * Emits a refresh event so active views can reload their data.
+ */
+    refresh(): void { this.manual$.next(); }
 }
 

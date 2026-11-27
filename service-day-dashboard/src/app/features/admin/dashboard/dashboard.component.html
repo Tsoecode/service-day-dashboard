@@ -1,4 +1,5 @@
-<ng-container *ngIf="vm$ | async as vm; else loading">
+<!-- Summarizes service activity and highlights recent participation. -->
+@if (vm$ | async; as vm) {
   <div class="stack">
     <section class="card stats" aria-label="Participation summary">
       <app-stat-card label="Slots offered" [value]="vm.offered" hint="Across all NGOs" icon="heart" tone="purple"></app-stat-card>
@@ -6,7 +7,6 @@
       <app-stat-card label="Remaining slots" [value]="vm.remaining" hint="Still open for registration" icon="calendar" tone="blue"></app-stat-card>
       <app-stat-card label="Checked in" [value]="vm.checkedIn" hint="Recorded via QR code" icon="qr" tone="pink"></app-stat-card>
     </section>
-
     @defer (on viewport) {
     <div class="split">
       <section class="card" aria-labelledby="ut">
@@ -18,7 +18,6 @@
         <app-donut-chart [percent]="vm.percent" label="of all slots taken"></app-donut-chart>
       </section>
     </div>
-
     <section class="card" aria-labelledby="ac">
       <div class="card__head">
         <div><h2 class="card__title" id="ac">NGO activities</h2><p class="card__sub">Search in the top bar to filter</p></div>
@@ -31,26 +30,33 @@
         <table class="table stackable">
           <thead><tr><th>Activity</th><th>Date</th><th>Slots</th><th>Utilisation</th><th>Status</th></tr></thead>
           <tbody>
-            <tr *ngFor="let a of vm.rows">
-              <td data-label="Activity">
-                <div class="admin-activity-cell">
-                  <img *ngIf="a.imageUrl" class="admin-activity-thumb" [src]="a.imageUrl" [alt]="a.title" />
-                  <span><span class="title">{{ a.title }}</span><span class="sub">{{ a.ngoName }}</span></span>
-                </div>
-              </td>
-              <td data-label="Date">{{ a.startAt | date: 'd MMM y, h:mm a' }}</td>
-              <td data-label="Slots"><strong>{{ a.registeredCount }}</strong> / {{ a.maxParticipants }}</td>
-              <td data-label="Utilisation">{{ utilisation(a) }}%</td>
-              <td data-label="Status"><app-status-badge [status]="getStatus(a, vm.now)"></app-status-badge></td>
-            </tr>
+            @for (a of vm.rows; track a) {
+              <tr>
+                <td data-label="Activity">
+                  <div class="admin-activity-cell">
+                    @if (a.imageUrl) {
+                      <img class="admin-activity-thumb" [src]="a.imageUrl" [alt]="a.title" />
+                    }
+                    <span><span class="title">{{ a.title }}</span><span class="sub">{{ a.ngoName }}</span></span>
+                  </div>
+                </td>
+                <td data-label="Date">{{ a.startAt | date: 'd MMM y, h:mm a' }}</td>
+                <td data-label="Slots"><strong>{{ a.registeredCount }}</strong> / {{ a.maxParticipants }}</td>
+                <td data-label="Utilisation">{{ utilisation(a) }}%</td>
+                <td data-label="Status"><app-status-badge [status]="getStatus(a, vm.now)"></app-status-badge></td>
+              </tr>
+            }
           </tbody>
         </table>
-        <p class="empty" *ngIf="!vm.rows.length">No activities match your search.</p>
+        @if (!vm.rows.length) {
+          <p class="empty">No activities match your search.</p>
+        }
       </div>
     </section>
     } @placeholder {
-      <section class="card" aria-label="Dashboard charts and activities loading"><p class="empty">Scroll to load charts and activities.</p></section>
-    }
-  </div>
-</ng-container>
-<ng-template #loading><p class="empty">Loading dashboard…</p></ng-template>
+    <section class="card" aria-label="Dashboard charts and activities loading"><p class="empty">Scroll to load charts and activities.</p></section>
+  }
+</div>
+} @else {
+  <p class="empty">Loading dashboard…</p>
+}

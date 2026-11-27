@@ -5,6 +5,9 @@ import { AppComponent } from './app.component';
 import { CoreModule } from './core/core.module';
 import { LayoutModule } from './layout/layout.module';
 
+/**
+ * Declares the root module and bootstraps the Angular application.
+ */
 @NgModule({
   declarations: [AppComponent],
   imports: [BrowserModule, CoreModule, LayoutModule, AppRoutingModule],

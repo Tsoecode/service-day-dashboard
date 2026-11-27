@@ -4,6 +4,9 @@ import { Observable, catchError, EMPTY, shareReplay, switchMap, tap } from 'rxjs
 import { Activity, ActivityInput } from '../models';
 import { SyncService } from './sync.service';
 
+/**
+ * Provides the activity feature for the application.
+ */
 @Injectable()
 export class ActivityService {
   /** Live list of activities (auto-refreshes; no page reload needed). */
@@ -12,21 +15,36 @@ export class ActivityService {
     shareReplay({ bufferSize: 1, refCount: true })
   );
 
-  constructor(private http: HttpClient, private sync: SyncService) {}
+/**
+ * Creates this class and sets up its dependencies.
+ */
+    constructor(private http: HttpClient, private sync: SyncService) {}
 
-  create(input: ActivityInput): Observable<Activity> {
+/**
+ * Sends the activity details to the API to create a new activity.
+ */
+    create(input: ActivityInput): Observable<Activity> {
     return this.http.post<Activity>('/api/activities', input).pipe(tap(() => this.sync.refresh()));
   }
 
-  update(id: string, input: ActivityInput): Observable<Activity> {
+/**
+ * Saves the edited activity details through the API.
+ */
+    update(id: string, input: ActivityInput): Observable<Activity> {
     return this.http.put<Activity>(`/api/activities/${id}`, input).pipe(tap(() => this.sync.refresh()));
   }
 
-  remove(id: string): Observable<unknown> {
+/**
+ * Deletes the activity identified by its ID.
+ */
+    remove(id: string): Observable<unknown> {
     return this.http.delete(`/api/activities/${id}`).pipe(tap(() => this.sync.refresh()));
   }
 
-  generateQr(id: string, regenerate = false): Observable<Activity> {
+/**
+ * Requests a new check-in QR token for the activity.
+ */
+    generateQr(id: string, regenerate = false): Observable<Activity> {
     return this.http.post<Activity>(`/api/activities/${id}/qr`, { regenerate }).pipe(tap(() => this.sync.refresh()));
   }
 }

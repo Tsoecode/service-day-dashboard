@@ -1,3 +1,4 @@
+<!-- Provides shared navigation, account controls, and page content. -->
 <div class="frame" [class.frame--open]="menuOpen" [class.frame--employee]="user.role === 'employee'">
   <aside class="sidebar" id="sidebar" aria-label="Main navigation">
     <a class="brand" [routerLink]="nav[0].link">
@@ -6,11 +7,15 @@
     </a>
 
     <nav class="menu">
-      <a *ngFor="let item of nav" class="menu__item" [routerLink]="item.link" routerLinkActive="is-active">
-        <app-icon [name]="item.icon"></app-icon>
-        <span>{{ item.label }}</span>
-        <span class="menu__badge" *ngIf="item.label === 'Notifications' && user.role === 'employee' && (unread$ | async) as n">{{ n }}</span>
-      </a>
+      @for (item of nav; track item) {
+        <a class="menu__item" [routerLink]="item.link" routerLinkActive="is-active">
+          <app-icon [name]="item.icon"></app-icon>
+          <span>{{ item.label }}</span>
+          @if (item.label === 'Notifications' && user.role === 'employee' && (unread$ | async); as n) {
+            <span class="menu__badge">{{ n }}</span>
+          }
+        </a>
+      }
     </nav>
 
     <section class="profile">
@@ -35,22 +40,35 @@
         <app-icon name="menu"></app-icon>
       </button>
       <h1 class="topbar__title">
-        <ng-container *ngIf="isDashboard; else plain">Hello {{ firstName }} <span aria-hidden="true">👋</span>,</ng-container>
-        <ng-template #plain>{{ title }}</ng-template>
+        @if (isDashboard) {
+          Hello {{ firstName }} <span aria-hidden="true">👋</span>,
+        } @else {
+          {{ title }}
+        }
       </h1>
-      <label class="search" *ngIf="showSearch">
-        <app-icon name="search"></app-icon>
-        <input type="search" placeholder="Search activities…" aria-label="Search" (input)="onSearch($event)" />
-      </label>
-      <a class="icon-btn topbar__bell" *ngIf="user.role === 'employee'" [routerLink]="notificationsLink" aria-label="Notifications">
-        <app-icon name="bell"></app-icon>
-        <span class="dot" *ngIf="(unread$ | async) as n">{{ n }}</span>
-      </a>
+      @if (showSearch) {
+        <label class="search">
+          <app-icon name="search"></app-icon>
+          <input type="search" placeholder="Search activities…" aria-label="Search" (input)="onSearch($event)" />
+        </label>
+      }
+      @if (user.role === 'employee') {
+        <a class="icon-btn topbar__bell" [routerLink]="notificationsLink" aria-label="Notifications">
+          <app-icon name="bell"></app-icon>
+          @if ((unread$ | async); as n) {
+            <span class="dot">{{ n }}</span>
+          }
+        </a>
+      }
     </header>
 
     <main class="page">
-      <div class="card" *ngIf="user.status === 'unapproved'" role="status">Your account is still in the approval process. You can browse opportunities and notifications, but cannot apply for activities until an administrator approves it.</div>
-      <div class="card" *ngIf="user.status === 'rejected'" role="status">Your account was not approved. Review the administrator's message in Notifications. Confirming that message will permanently delete your account.</div>
+      @if (user.status === 'unapproved') {
+        <div class="card" role="status">Your account is still in the approval process. You can browse opportunities and notifications, but cannot apply for activities until an administrator approves it.</div>
+      }
+      @if (user.status === 'rejected') {
+        <div class="card" role="status">Your account was not approved. Review the administrator's message in Notifications. Confirming that message will permanently delete your account.</div>
+      }
       <router-outlet></router-outlet>
     </main>
   </div>

@@ -1,14 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { RegisterRequest } from '../../../core/models';
 import { AuthService } from '../../../core/services';
 
+/**
+ * Provides the login feature for the application.
+ */
 @Component({
   standalone: false,
   selector: 'app-login',
   templateUrl: './login.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './login.component.scss'
 })
 export class LoginComponent {
@@ -35,27 +39,42 @@ export class LoginComponent {
   submitting = false;
   errorMessage = '';
 
-  constructor(private fb: FormBuilder, private auth: AuthService, private router: Router, private route: ActivatedRoute) {}
+/**
+ * Creates this class and sets up its dependencies.
+ */
+    constructor(private fb: FormBuilder, private auth: AuthService, private router: Router, private route: ActivatedRoute) {}
 
-  invalid(name: 'email' | 'password'): boolean {
+/**
+ * Checks whether the named form control currently has validation errors.
+ */
+    invalid(name: 'email' | 'password'): boolean {
     const c = this.form.controls[name];
     return c.invalid && (c.touched || c.dirty);
   }
 
-  useDemo(account: { email: string; password: string }): void {
+/**
+ * Provides use demo.
+ */
+    useDemo(account: { email: string; password: string }): void {
     this.form.setValue({ email: account.email, password: account.password });
     this.adminMode = account.email === 'admin@company.com';
     this.errorMessage = '';
   }
 
-  switchLoginMode(admin: boolean): void {
+/**
+ * Switches between the administrator and employee login forms.
+ */
+    switchLoginMode(admin: boolean): void {
     this.adminMode = admin;
     this.registerMode = false;
     this.errorMessage = '';
     this.successMessage = '';
   }
 
-  submitRegistration(): void {
+/**
+ * Validates and submits the new employee account details.
+ */
+    submitRegistration(): void {
     this.errorMessage = '';
     this.successMessage = '';
     if (this.registerForm.invalid) { this.registerForm.markAllAsTouched(); return; }
@@ -74,7 +93,10 @@ export class LoginComponent {
     });
   }
 
-  submit(): void {
+/**
+ * Validates the login form and starts authentication.
+ */
+    submit(): void {
     this.errorMessage = '';
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.submitting = true;

@@ -1,8 +1,17 @@
+/**
+ * Describes notification type data used by the application.
+ */
 export type NotificationType =
   | 'registration' | 'update' | 'cancellation' | 'reminder' | 'broadcast' | 'urgent' | 'checkin' | 'approval' | 'rejection';
 
+/**
+ * Describes broadcast target data used by the application.
+ */
 export type BroadcastTarget = 'all' | 'registered' | 'unregistered';
 
+/**
+ * Describes app notification data used by the application.
+ */
 export interface AppNotification {
   id: string;
   audience: 'employee' | 'ngo';
@@ -18,6 +27,9 @@ export interface AppNotification {
   read: boolean;
 }
 
+/**
+ * Describes broadcast request data used by the application.
+ */
 export interface BroadcastRequest {
   title: string;
   message: string;
@@ -26,6 +38,9 @@ export interface BroadcastRequest {
   type: 'broadcast' | 'reminder' | 'urgent';
 }
 
+/**
+ * Describes reminder rule data used by the application.
+ */
 export interface ReminderRule {
   id: string;
   label: string;
@@ -33,6 +48,9 @@ export interface ReminderRule {
   enabled: boolean;
 }
 
+/**
+ * Describes reminder settings data used by the application.
+ */
 export interface ReminderSettings {
   rules: ReminderRule[];
   notifyNgos: boolean;

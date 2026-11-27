@@ -16,14 +16,20 @@ export class MockBackendService {
   private readonly rawHttp: HttpClient;
   private db: Db | null = null;
 
-  constructor(backend: HttpBackend) {
+/**
+ * Creates this class and sets up its dependencies.
+ */
+    constructor(backend: HttpBackend) {
     this.rawHttp = new HttpClient(backend); // bypasses interceptors -> reads real JSON assets
     window.addEventListener('storage', e => {
       if (e.key === STORAGE_KEY) this.db = null; // another tab changed the data
     });
   }
 
-  handle(req: HttpRequest<unknown>): Observable<HttpResponse<unknown>> {
+/**
+ * Intercepts API requests and returns responses from the local mock database.
+ */
+    handle(req: HttpRequest<unknown>): Observable<HttpResponse<unknown>> {
     const latency = 200 + Math.random() * 250;
     return timer(latency).pipe(
       switchMap(() => this.loadDb()),
@@ -43,7 +49,10 @@ export class MockBackendService {
   }
 
   // ---------------------------------------------------------------- storage
-  private loadDb(): Observable<Db> {
+/**
+ * Loads persisted mock data, seeding a fresh database when none exists.
+ */
+    private loadDb(): Observable<Db> {
     if (this.db) return of(this.db);
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
@@ -58,7 +67,10 @@ export class MockBackendService {
     return this.seed();
   }
 
-  private seed(): Observable<Db> {
+/**
+ * Creates the initial mock users, activities, registrations, and notification settings.
+ */
+    private seed(): Observable<Db> {
     return forkJoin({
       users: this.rawHttp.get<DbUser[]>('data/users.json'),
       activities: this.rawHttp.get<any[]>('data/activities.json'),
@@ -68,6 +80,9 @@ export class MockBackendService {
     }).pipe(
       switchMap(seed => {
         const now = Date.now();
+/**
+ * Formats a date value as an ISO timestamp for mock records.
+ */
         const iso = (ms: number) => new Date(ms).toISOString();
         const activities: DbActivity[] = seed.activities.map(a => ({
           id: a.id, ngoName: a.ngoName, title: a.title, serviceType: a.serviceType,
@@ -101,19 +116,31 @@ export class MockBackendService {
     );
   }
 
-  private persist(db: Db): void {
+/**
+ * Saves the updated mock database to local storage.
+ */
+    private persist(db: Db): void {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch { /* quota / private mode */ }
   }
 
-  private nextId(db: Db, prefix: string): string {
+/**
+ * Creates a unique record identifier using the supplied prefix.
+ */
+    private nextId(db: Db, prefix: string): string {
     return `${prefix}${++db.seq}`;
   }
 
-  private newToken(activityId: string): string {
+/**
+ * Creates a QR check-in token for an activity.
+ */
+    private newToken(activityId: string): string {
     return `SDQR-${activityId.toUpperCase()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
   }
 
-  private permanentlyDeleteUser(db: Db, userId: string, email: string, name?: string, reason: string = 'Permanently deleted'): void {
+/**
+ * Removes a user and records their deletion details for future account checks.
+ */
+    private permanentlyDeleteUser(db: Db, userId: string, email: string, name?: string, reason: string = 'Permanently deleted'): void {
     db.deletedAccounts = db.deletedAccounts ?? [];
     const normalizedEmail = email.trim().toLowerCase();
     if (!db.deletedAccounts.some(d => d.email.toLowerCase() === normalizedEmail)) {
@@ -142,7 +169,10 @@ export class MockBackendService {
   }
 
   // ---------------------------------------------------------------- routing
-  private route(db: Db, req: HttpRequest<unknown>): unknown {
+/**
+ * Dispatches an API request to the matching mock endpoint handler.
+ */
+    private route(db: Db, req: HttpRequest<unknown>): unknown {
     const url = new URL(req.url, window.location.origin);
     const seg = url.pathname.replace(/^\/api\//, '').split('/').filter(Boolean);
     const body = (req.body ?? {}) as any;
@@ -241,12 +271,18 @@ export class MockBackendService {
   }
 
   // ---------------------------------------------------------------- auth
-  private publicUser(u: DbUser) {
+/**
+ * Removes private account fields before returning a user to the client.
+ */
+    private publicUser(u: DbUser) {
     const { password, ...rest } = u;
     return { ...rest, status: u.status ?? 'approved' };
   }
 
-  private decideAccount(db: Db, admin: DbUser, user: DbUser, decision: 'approved' | 'rejected', message: string) {
+/**
+ * Approves or rejects an account and records the administrator decision.
+ */
+    private decideAccount(db: Db, admin: DbUser, user: DbUser, decision: 'approved' | 'rejected', message: string) {
     const decidedAt = new Date().toISOString();
     user.status = decision;
     user.decisionMessage = message;
@@ -259,13 +295,19 @@ export class MockBackendService {
     return this.publicUser(user);
   }
 
-  private findRejectedAccount(db: Db, me: DbUser): DbUser {
+/**
+ * Finds the signed-in user rejected account record or reports that none exists.
+ */
+    private findRejectedAccount(db: Db, me: DbUser): DbUser {
     const user = db.users.find(item => item.id === me.id && item.role === 'employee' && item.status === 'rejected');
     if (!user) throw new ApiError(404, 'No rejected account is awaiting confirmation.');
     return user;
   }
 
-  private register(db: Db, body: any) {
+/**
+ * Creates a pending employee account from the submitted registration details.
+ */
+    private register(db: Db, body: any) {
     const name = String(body.name ?? '').trim();
     const email = String(body.email ?? '').trim().toLowerCase();
     const password = String(body.password ?? '');
@@ -285,7 +327,10 @@ export class MockBackendService {
     return this.publicUser(user);
   }
 
-  private login(db: Db, body: any, role: 'admin' | 'employee') {
+/**
+ * Validates credentials and returns a session for the requested account role.
+ */
+    private login(db: Db, body: any, role: 'admin' | 'employee') {
     const email = String(body.email ?? '').trim().toLowerCase();
     db.deletedAccounts = db.deletedAccounts ?? [];
     if (db.deletedAccounts.some(d => d.email.toLowerCase() === email)) {
@@ -296,7 +341,10 @@ export class MockBackendService {
     return { user: this.publicUser(user), token: `mock.${user.id}` };
   }
 
-  private currentUser(db: Db, req: HttpRequest<unknown>): DbUser {
+/**
+ * Resolves the authenticated user from the request session token.
+ */
+    private currentUser(db: Db, req: HttpRequest<unknown>): DbUser {
     const auth = req.headers.get('Authorization') ?? '';
     const id = auth.replace('Bearer mock.', '');
     const user = db.users.find(u => u.id === id);
@@ -310,7 +358,10 @@ export class MockBackendService {
     return user;
   }
 
-  private requireAdmin(me: DbUser): void {
+/**
+ * Rejects requests from users who do not have administrator access.
+ */
+    private requireAdmin(me: DbUser): void {
     if (me.role !== 'admin') throw new ApiError(403, 'Administrator access required.');
   }
 
@@ -326,15 +377,24 @@ export class MockBackendService {
   }
 
   // ---------------------------------------------------------------- activities
-  private activeCount(db: Db, activityId: string): number {
+/**
+ * Counts active registrations for an activity.
+ */
+    private activeCount(db: Db, activityId: string): number {
     return db.registrations.filter(r => r.activityId === activityId && r.status === 'registered').length;
   }
 
-  private viewActivity(db: Db, a: DbActivity) {
+/**
+ * Builds the client-facing activity data, including its current availability.
+ */
+    private viewActivity(db: Db, a: DbActivity) {
     return { ...a, registeredCount: this.activeCount(db, a.id) };
   }
 
-  private validateActivity(b: any): void {
+/**
+ * Validates required activity fields and date or capacity constraints.
+ */
+    private validateActivity(b: any): void {
     const required = ['ngoName', 'title', 'serviceType', 'description', 'location', 'startAt', 'endAt', 'cutoffAt'];
     for (const f of required) if (!String(b[f] ?? '').trim()) throw new ApiError(400, `Field "${f}" is required.`);
     if (!Number.isInteger(+b.maxParticipants) || +b.maxParticipants < 1) throw new ApiError(400, 'Maximum employees must be at least 1.');
@@ -344,7 +404,10 @@ export class MockBackendService {
     if (c >= s) throw new ApiError(400, 'Registration cut-off must be before the activity starts.');
   }
 
-  private activitiesRoute(db: Db, me: DbUser, method: string, seg: string[], body: any) {
+/**
+ * Handles activity listing, creation, updates, and deletion requests.
+ */
+    private activitiesRoute(db: Db, me: DbUser, method: string, seg: string[], body: any) {
     const id = seg[1];
     if (method === 'GET' && !id) {
       return [...db.activities]
@@ -398,14 +461,20 @@ export class MockBackendService {
     throw new ApiError(404, 'Endpoint not found.');
   }
 
-  private findActivity(db: Db, id: string): DbActivity {
+/**
+ * Looks up an activity by identifier or reports that it does not exist.
+ */
+    private findActivity(db: Db, id: string): DbActivity {
     const a = db.activities.find(x => x.id === id);
     if (!a) throw new ApiError(404, 'Activity not found.');
     return a;
   }
 
   // ---------------------------------------------------------------- registrations
-  private viewRegistration(db: Db, r: DbRegistration) {
+/**
+ * Builds the client-facing view of a registration and its activity.
+ */
+    private viewRegistration(db: Db, r: DbRegistration) {
     const u = db.users.find(x => x.id === r.userId);
     const a = db.activities.find(x => x.id === r.activityId);
     return {
@@ -414,7 +483,10 @@ export class MockBackendService {
     };
   }
 
-  private assertCanJoin(db: Db, userId: string, a: DbActivity, ignoreRegId?: string): void {
+/**
+ * Checks that the user may register without violating activity or capacity rules.
+ */
+    private assertCanJoin(db: Db, userId: string, a: DbActivity, ignoreRegId?: string): void {
     const now = Date.now();
     if (new Date(a.cutoffAt).getTime() <= now) throw new ApiError(403, `Registration for "${a.title}" has closed.`);
     const taken = db.registrations.filter(r => r.activityId === a.id && r.status === 'registered' && r.id !== ignoreRegId).length;
@@ -427,7 +499,10 @@ export class MockBackendService {
     if (clash) throw new ApiError(409, `This overlaps with "${clash.title}", which you have already registered for.`);
   }
 
-  private registrationsRoute(db: Db, me: DbUser, method: string, seg: string[], body: any, q: URLSearchParams) {
+/**
+ * Handles registration, withdrawal, and activity-change requests.
+ */
+    private registrationsRoute(db: Db, me: DbUser, method: string, seg: string[], body: any, q: URLSearchParams) {
     const id = seg[1];
     if (method === 'GET') {
       let list = db.registrations.filter(r => r.status === 'registered');
@@ -486,7 +561,10 @@ export class MockBackendService {
   }
 
   // ---------------------------------------------------------------- check-in
-  private checkIn(db: Db, me: DbUser, body: any) {
+/**
+ * Records a participant check-in after validating the supplied QR code.
+ */
+    private checkIn(db: Db, me: DbUser, body: any) {
     if (me.role !== 'employee' || me.status === 'unapproved') throw new ApiError(403, 'Only approved employees can check in.');
     const code = String(body.code ?? '').trim();
     if (!code) throw new ApiError(400, 'Enter or scan a QR code.');
@@ -504,7 +582,10 @@ export class MockBackendService {
   }
 
   // ---------------------------------------------------------------- notifications
-  private pushNotification(db: Db, n: Partial<DbNotification> & Pick<DbNotification, 'audience' | 'type' | 'title' | 'message'>): DbNotification {
+/**
+ * Creates and stores a notification for its selected audience.
+ */
+    private pushNotification(db: Db, n: Partial<DbNotification> & Pick<DbNotification, 'audience' | 'type' | 'title' | 'message'>): DbNotification {
     const full: DbNotification = {
       id: this.nextId(db, 'n'), recipientIds: [], recipientLabel: '', ngoName: null, activityId: null,
       urgent: false, createdAt: new Date().toISOString(), readBy: [], ...n
@@ -513,17 +594,26 @@ export class MockBackendService {
     return full;
   }
 
-  private notifyUser(db: Db, userId: string, a: DbActivity, type: string, title: string, message: string): void {
+/**
+ * Sends an activity update to one employee.
+ */
+    private notifyUser(db: Db, userId: string, a: DbActivity, type: string, title: string, message: string): void {
     const u = db.users.find(x => x.id === userId);
     this.pushNotification(db, { audience: 'employee', recipientIds: [userId], recipientLabel: u?.name ?? userId, activityId: a.id, type, title, message });
   }
 
-  private notifyNgo(db: Db, a: DbActivity, type: string, title: string, message: string): void {
+/**
+ * Sends an activity update to its organizing NGO.
+ */
+    private notifyNgo(db: Db, a: DbActivity, type: string, title: string, message: string): void {
     if (!db.settings.notifyNgos) return;
     this.pushNotification(db, { audience: 'ngo', ngoName: a.ngoName, recipientLabel: a.ngoName, activityId: a.id, type, title, message });
   }
 
-  private notifyRegistered(db: Db, a: DbActivity, type: string, title: string, message: string): void {
+/**
+ * Sends an activity update to employees registered for it.
+ */
+    private notifyRegistered(db: Db, a: DbActivity, type: string, title: string, message: string): void {
     const ids = db.registrations.filter(r => r.activityId === a.id && r.status === 'registered').map(r => r.userId);
     if (ids.length) this.pushNotification(db, { audience: 'employee', recipientIds: ids, recipientLabel: `Registered – ${a.title}`, activityId: a.id, type, title, message });
     this.notifyNgo(db, a, type, title, message);
@@ -563,7 +653,10 @@ export class MockBackendService {
     }
   }
 
-  private notificationsRoute(db: Db, me: DbUser, method: string, seg: string[], body: any, q: URLSearchParams) {
+/**
+ * Handles notification listing, read-state, settings, and broadcast requests.
+ */
+    private notificationsRoute(db: Db, me: DbUser, method: string, seg: string[], body: any, q: URLSearchParams) {
     if (method === 'GET') {
       if (me.role === 'admin') {
         return db.notifications.map(n => this.viewNotification(db, n, me.id));
@@ -588,13 +681,19 @@ export class MockBackendService {
     throw new ApiError(404, 'Endpoint not found.');
   }
 
-  private viewNotification(db: Db, n: DbNotification, userId: string) {
+/**
+ * Builds the client-facing notification with the user read state.
+ */
+    private viewNotification(db: Db, n: DbNotification, userId: string) {
     const { readBy, recipientIds, ...rest } = n;
     const count = recipientIds === 'all' ? db.users.filter(u => u.role === 'employee').length : recipientIds.length;
     return { ...rest, recipientCount: n.audience === 'ngo' ? 1 : count, read: readBy.includes(userId) };
   }
 
-  private broadcast(db: Db, b: any) {
+/**
+ * Creates and distributes a broadcast to the requested audience.
+ */
+    private broadcast(db: Db, b: any) {
     if (!String(b.title ?? '').trim() || !String(b.message ?? '').trim()) throw new ApiError(400, 'Title and message are required.');
     const employees = db.users.filter(u => u.role === 'employee');
     let ids: string[] | 'all' = 'all';

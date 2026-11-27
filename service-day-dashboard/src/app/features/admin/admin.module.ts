@@ -1,5 +1,5 @@
 import { NgModule } from '@angular/core';
-import { RouterModule, Routes } from '@angular/router';
+import { Routes } from '@angular/router';
 import { SharedModule } from '../../shared/shared.module';
 import { AdminDashboardComponent } from './dashboard/dashboard.component';
 import { BroadcastFormComponent } from './broadcast-form/broadcast-form.component';
@@ -25,6 +25,6 @@ const routes: Routes = [
     AdminDashboardComponent, ManageNgosComponent, ParticipationComponent, AdminNotificationsComponent,
     AdminCheckInComponent, BroadcastFormComponent, UserApprovalsComponent
   ],
-  imports: [SharedModule, RouterModule.forChild(routes)]
+  imports: [SharedModule]
 })
 export class AdminModule {}

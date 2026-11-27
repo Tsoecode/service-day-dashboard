@@ -1,13 +1,17 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { BehaviorSubject, combineLatest, map } from 'rxjs';
 import { Activity, SERVICE_TYPES, getStatus } from '../../../core/models';
 import { AuthService } from '../../../core/services';
 import { ActivityService, ClockService, RegistrationService, SearchService } from '../../../core/services';
 import { RegistrationFlow } from '../services/registration-flow.service';
 
+/**
+ * Provides the opportunities feature for the application.
+ */
 @Component({
   standalone: false,
   selector: 'app-opportunities',
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './opportunities.component.html'
 })
 export class OpportunitiesComponent {
@@ -34,7 +38,10 @@ export class OpportunitiesComponent {
     })
   );
 
-  constructor(
+/**
+ * Creates this class and sets up its dependencies.
+ */
+    constructor(
     private activities: ActivityService, private registrations: RegistrationService, private clock: ClockService,
     private search: SearchService, private flow: RegistrationFlow, auth: AuthService
   ) {
@@ -42,7 +49,10 @@ export class OpportunitiesComponent {
     this.pendingApproval = auth.user?.status === 'unapproved';
   }
 
-  onRegister(activity: Activity): void {
+/**
+ * Emits a registration request or explains why pending users cannot register.
+ */
+    onRegister(activity: Activity): void {
     if (this.pendingApproval) {
       this.showApprovalModal = true;
       return;
@@ -50,7 +60,10 @@ export class OpportunitiesComponent {
     this.selected = activity;
   }
 
-  confirm(activity: Activity): void {
+/**
+ * Confirms the requested activity action before applying it.
+ */
+    confirm(activity: Activity): void {
     if (this.pendingApproval) {
       this.showApprovalModal = true;
       this.selected = null;
@@ -63,5 +76,8 @@ export class OpportunitiesComponent {
     });
   }
 
-  trackById(_: number, a: Activity): string { return a.id; }
+/**
+ * Returns the registration ID for efficient list rendering.
+ */
+    trackById(_: number, a: Activity): string { return a.id; }
 }

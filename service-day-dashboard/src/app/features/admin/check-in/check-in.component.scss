@@ -1,3 +1,4 @@
+/* Keeps the check-in controls usable across screen sizes. */
 .split--even { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
 @media (max-width: 1100px) { .split--even { grid-template-columns: 1fr; } }
 .picker { max-width: 560px; }

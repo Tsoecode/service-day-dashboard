@@ -1,13 +1,17 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { BehaviorSubject, combineLatest, map, shareReplay } from 'rxjs';
 import { Activity, BroadcastRequest, Registration, getStatus, slotsLeft, utilisation } from '../../../core/models';
 import { ActivityService, ClockService, RegistrationService, SearchService, UserService } from '../../../core/services';
 import { BarDatum } from '../../../shared/components/bar-chart/bar-chart.component';
 
+/**
+ * Provides the participation feature for the application.
+ */
 @Component({
   standalone: false,
   selector: 'app-participation',
   templateUrl: './participation.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './participation.component.scss'
 })
 export class ParticipationComponent {
@@ -45,14 +49,23 @@ export class ParticipationComponent {
     })
   );
 
-  constructor(
+/**
+ * Creates this class and sets up its dependencies.
+ */
+    constructor(
     private activities: ActivityService, private registrations: RegistrationService, private users: UserService,
     private clock: ClockService, private search: SearchService
   ) {}
 
-  toggle(id: string): void { this.expanded$.next(this.expanded$.value === id ? null : id); }
+/**
+ * Expands or collapses the selected activity row.
+ */
+    toggle(id: string): void { this.expanded$.next(this.expanded$.value === id ? null : id); }
 
-  remindUnregistered(a: Activity): void {
+/**
+ * Broadcasts a reminder to employees not registered for the activity.
+ */
+    remindUnregistered(a: Activity): void {
     this.composing = {
       type: a.maxParticipants - a.registeredCount <= 3 ? 'urgent' : 'reminder', target: 'unregistered', activityId: a.id,
       title: `Join us: ${a.title}`,
@@ -60,14 +73,20 @@ export class ParticipationComponent {
     };
   }
 
-  remindRegistered(a: Activity): void {
+/**
+ * Broadcasts a reminder to employees registered for the activity.
+ */
+    remindRegistered(a: Activity): void {
     this.composing = {
       type: 'reminder', target: 'registered', activityId: a.id, title: `Reminder: ${a.title}`,
       message: `Don't forget "${a.title}" at ${a.location}. Please arrive on time and scan the QR code to check in.`
     };
   }
 
-  remindEveryone(): void {
+/**
+ * Broadcasts a reminder to all employees.
+ */
+    remindEveryone(): void {
     this.composing = {
       type: 'reminder', target: 'all', title: 'Service Day: have you registered?',
       message: 'Browse the NGO activities and register for a slot before the cut-off time.'

@@ -7,30 +7,45 @@ import { RegistrationService, ToastService } from '../../../core/services';
 /** Small facade used by several employee pages so register / change / cancel behave identically. */
 @Injectable()
 export class RegistrationFlow {
-  constructor(private registrations: RegistrationService, private toast: ToastService) {}
+/**
+ * Coordinates registration changes and cancellations with user feedback.
+ */
+    constructor(private registrations: RegistrationService, private toast: ToastService) {}
 
-  register(activity: Activity): Observable<Registration | null> {
+/**
+ * Submits an employee registration for the selected activity.
+ */
+    register(activity: Activity): Observable<Registration | null> {
     return this.registrations.register(activity.id).pipe(
       tap(() => this.toast.success(`You are registered for "${activity.title}".`)),
       catchError(e => this.fail(e))
     );
   }
 
-  change(registrationId: string, target: Activity): Observable<Registration | null> {
+/**
+ * Submits a request to move the registration to another activity.
+ */
+    change(registrationId: string, target: Activity): Observable<Registration | null> {
     return this.registrations.changeActivity(registrationId, target.id).pipe(
       tap(() => this.toast.success(`Your registration was moved to "${target.title}".`)),
       catchError(e => this.fail(e))
     );
   }
 
-  cancel(registrationId: string, title: string): Observable<unknown> {
+/**
+ * Submits a request to cancel the registration.
+ */
+    cancel(registrationId: string, title: string): Observable<unknown> {
     return this.registrations.withdraw(registrationId).pipe(
       tap(() => this.toast.success(`You withdrew from "${title}".`)),
       catchError(e => this.fail(e))
     );
   }
 
-  private fail(e: HttpErrorResponse): Observable<null> {
+/**
+ * Displays a user-friendly message for a failed registration request.
+ */
+    private fail(e: HttpErrorResponse): Observable<null> {
     this.toast.error(e.error?.message ?? 'Something went wrong. Please try again.');
     return of(null);
   }

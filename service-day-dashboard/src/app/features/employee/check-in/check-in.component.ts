@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { combineLatest, map } from 'rxjs';
 import { Activity, Registration } from '../../../core/models';
@@ -11,10 +11,14 @@ export function extractCode(raw: string): string {
   try { return new URL(text).searchParams.get('code') ?? text; } catch { return text; }
 }
 
+/**
+ * Provides the check in feature for the application.
+ */
 @Component({
   standalone: false,
   selector: 'app-check-in',
   templateUrl: './check-in.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './check-in.component.scss'
 })
 export class CheckInComponent implements OnInit, OnDestroy {
@@ -38,17 +42,26 @@ export class CheckInComponent implements OnInit, OnDestroy {
     })
   );
 
-  constructor(
+/**
+ * Creates this class and sets up its dependencies.
+ */
+    constructor(
     private route: ActivatedRoute, private checkInService: CheckInService, private activities: ActivityService,
     private registrations: RegistrationService, private clock: ClockService, private toast: ToastService
   ) {}
 
-  ngOnInit(): void {
+/**
+ * Runs the ng on init lifecycle task.
+ */
+    ngOnInit(): void {
     const fromLink = this.route.snapshot.queryParamMap.get('code');
     if (fromLink) { this.code = fromLink; this.submit(); }
   }
 
-  submit(): void {
+/**
+ * Validates the login form and starts authentication.
+ */
+    submit(): void {
     this.error = '';
     this.result = null;
     const token = extractCode(this.code);
@@ -66,7 +79,10 @@ export class CheckInComponent implements OnInit, OnDestroy {
     });
   }
 
-  async startCamera(): Promise<void> {
+/**
+ * Requests camera access and starts the QR scanner.
+ */
+    async startCamera(): Promise<void> {
     this.error = '';
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
@@ -77,16 +93,25 @@ export class CheckInComponent implements OnInit, OnDestroy {
     }
   }
 
-  stopCamera(): void {
+/**
+ * Stops the active camera stream and releases its tracks.
+ */
+    stopCamera(): void {
     window.clearInterval(this.timer);
     this.stream?.getTracks().forEach(t => t.stop());
     this.stream = null;
     this.scanning = false;
   }
 
-  ngOnDestroy(): void { this.stopCamera(); }
+/**
+ * Runs the ng on destroy lifecycle task.
+ */
+    ngOnDestroy(): void { this.stopCamera(); }
 
-  private attachVideo(): void {
+/**
+ * Connects the camera stream to the scanner video element.
+ */
+    private attachVideo(): void {
     const el = this.video?.nativeElement;
     if (!el || !this.stream) return;
     el.srcObject = this.stream;

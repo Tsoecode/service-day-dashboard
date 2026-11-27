@@ -1,9 +1,12 @@
-import { Component, OnDestroy } from '@angular/core';
+import { Component, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { Subscription, filter } from 'rxjs';
 import { Role } from '../../core/models';
 import { AuthService, NotificationService, SearchService, UserService } from '../../core/services';
 
+/**
+ * Describes nav item data used by the application.
+ */
 interface NavItem { label: string; icon: string; link: string; }
 
 const NAV: Record<Role, NavItem[]> = {
@@ -29,6 +32,7 @@ const NAV: Record<Role, NavItem[]> = {
   standalone: false,
   selector: 'app-shell',
   templateUrl: './shell.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './shell.component.scss'
 })
 export class ShellComponent implements OnDestroy {
@@ -45,7 +49,10 @@ export class ShellComponent implements OnDestroy {
   menuOpen = false;
   private readonly sub: Subscription;
 
-  constructor(
+/**
+ * Controls the application shell navigation and page-level actions.
+ */
+    constructor(
     private auth: AuthService,
     private router: Router,
     private route: ActivatedRoute,
@@ -60,19 +67,37 @@ export class ShellComponent implements OnDestroy {
     });
   }
 
+  /**
+   * Reports whether the current page is the dashboard.
+   */
   get isDashboard(): boolean { return this.title === 'Dashboard'; }
+  /**
+   * Builds the notifications route for the signed-in user role.
+   */
   get notificationsLink(): string { return `/${this.user.role}/notifications`; }
 
-  onSearch(event: Event): void { this.search.set((event.target as HTMLInputElement).value); }
+/**
+ * Updates the shared search term from the search input.
+ */
+    onSearch(event: Event): void { this.search.set((event.target as HTMLInputElement).value); }
 
-  logout(): void {
+/**
+ * Signs the user out and clears the saved session.
+ */
+    logout(): void {
     this.auth.logout();
     this.router.navigateByUrl('/login');
   }
 
-  ngOnDestroy(): void { this.sub.unsubscribe(); }
+/**
+ * Runs the ng on destroy lifecycle task.
+ */
+    ngOnDestroy(): void { this.sub.unsubscribe(); }
 
-  private readRouteData(): void {
+/**
+ * Updates the page title and navigation state from the active route.
+ */
+    private readRouteData(): void {
     let r = this.route;
     while (r.firstChild) r = r.firstChild;
     this.title = r.snapshot?.data['title'] ?? '';

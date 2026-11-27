@@ -1,14 +1,21 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { combineLatest, map } from 'rxjs';
 import { Activity, Registration, getStatus, isCutoffPassed } from '../../../core/models';
 import { ActivityService, ClockService, RegistrationService } from '../../../core/services';
 import { RegistrationFlow } from '../services/registration-flow.service';
 
+/**
+ * Describes row data used by the application.
+ */
 interface Row { reg: Registration; activity: Activity; locked: boolean; }
 
+/**
+ * Provides the my registrations feature for the application.
+ */
 @Component({
   standalone: false,
   selector: 'app-my-registrations',
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './my-registrations.component.html'
 })
 export class MyRegistrationsComponent {
@@ -30,14 +37,23 @@ export class MyRegistrationsComponent {
     })
   );
 
-  constructor(
+/**
+ * Creates this class and sets up its dependencies.
+ */
+    constructor(
     private activities: ActivityService, private registrations: RegistrationService,
     private clock: ClockService, private flow: RegistrationFlow
   ) {}
 
-  startChange(row: Row): void { this.changing = row; this.chosen = null; }
+/**
+ * Starts changing the selected registration to another activity.
+ */
+    startChange(row: Row): void { this.changing = row; this.chosen = null; }
 
-  applyChange(): void {
+/**
+ * Confirms and applies the selected activity change.
+ */
+    applyChange(): void {
     if (!this.changing || !this.chosen) return;
     this.busy = true;
     this.flow.change(this.changing.reg.id, this.chosen).subscribe(result => {
@@ -46,12 +62,18 @@ export class MyRegistrationsComponent {
     });
   }
 
-  applyCancel(): void {
+/**
+ * Confirms and submits cancellation of the registration.
+ */
+    applyCancel(): void {
     if (!this.cancelling) return;
     const row = this.cancelling;
     this.busy = true;
     this.flow.cancel(row.reg.id, row.activity.title).subscribe(() => { this.busy = false; this.cancelling = null; });
   }
 
-  trackById(_: number, r: Row): string { return r.reg.id; }
+/**
+ * Returns the registration ID for efficient list rendering.
+ */
+    trackById(_: number, r: Row): string { return r.reg.id; }
 }

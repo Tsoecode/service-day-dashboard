@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { AppNotification, NotificationType } from '../../../core/models';
@@ -8,10 +8,14 @@ const ICONS: Record<NotificationType, string> = {
   registration: 'check', update: 'edit', cancellation: 'x', reminder: 'clock', broadcast: 'megaphone', urgent: 'alert', checkin: 'qr', approval: 'check', rejection: 'alert'
 };
 
+/**
+ * Provides the employee notifications feature for the application.
+ */
 @Component({
   standalone: false,
   selector: 'app-employee-notifications',
   templateUrl: './notifications.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './notifications.component.scss'
 })
 export class EmployeeNotificationsComponent implements OnInit {
@@ -19,19 +23,37 @@ export class EmployeeNotificationsComponent implements OnInit {
   readonly user = this.auth.user;
   confirmingRejection = false;
 
-  constructor(private service: NotificationService, private auth: AuthService, private usersApi: UserService, private router: Router, private toast: ToastService) {}
+/**
+ * Creates this class and sets up its dependencies.
+ */
+    constructor(private service: NotificationService, private auth: AuthService, private usersApi: UserService, private router: Router, private toast: ToastService) {}
 
-  ngOnInit(): void {
+/**
+ * Runs the ng on init lifecycle task.
+ */
+    ngOnInit(): void {
     if (this.user?.status === 'unapproved' || this.user?.status === 'rejected') {
       this.auth.refreshUser().subscribe();
     }
   }
 
-  icon(n: AppNotification): string { return ICONS[n.type] ?? 'bell'; }
-  open(n: AppNotification): void { if (!n.read) this.service.markRead(n.id).subscribe(); }
-  markAll(): void { this.service.markAllRead().subscribe(); }
+/**
+ * Returns the icon name associated with the notification type.
+ */
+    icon(n: AppNotification): string { return ICONS[n.type] ?? 'bell'; }
+/**
+ * Opens the selected notification and marks it as read.
+ */
+    open(n: AppNotification): void { if (!n.read) this.service.markRead(n.id).subscribe(); }
+/**
+ * Marks all notifications as read.
+ */
+    markAll(): void { this.service.markAllRead().subscribe(); }
 
-  confirmRejection(): void {
+/**
+ * Confirms the user has read the account rejection details.
+ */
+    confirmRejection(): void {
     if (!window.confirm('Are you sure you want to permanently delete your rejected account? This cannot be undone.')) return;
     this.confirmingRejection = true;
     this.usersApi.confirmRejection().subscribe({
@@ -43,5 +65,8 @@ export class EmployeeNotificationsComponent implements OnInit {
       error: (e: HttpErrorResponse) => { this.confirmingRejection = false; this.toast.error(e.error?.message ?? 'Unable to delete your account.'); }
     });
   }
-  trackById(_: number, n: AppNotification): string { return n.id; }
+/**
+ * Returns the registration ID for efficient list rendering.
+ */
+    trackById(_: number, n: AppNotification): string { return n.id; }
 }

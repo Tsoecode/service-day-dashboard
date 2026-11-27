@@ -1,4 +1,4 @@
-# Service Day Dashboard (Angular 19)
+# Service Day Dashboard (Angular 22)
 
 Front-end only prototype for the corporate CSR "Service Day" case study (employees view/register for NGO
 activities; administrators manage NGOs, monitor participation, send notifications and run QR check-in).

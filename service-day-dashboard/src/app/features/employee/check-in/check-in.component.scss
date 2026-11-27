@@ -1,3 +1,4 @@
+/* Styles the employee check-in form and status feedback. */
 .split--even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .split--even { grid-template-columns: 1fr; } }
 .ci-form { display: flex; flex-direction: column; gap: 16px; margin: 20px 0; }

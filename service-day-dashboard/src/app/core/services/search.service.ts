@@ -5,6 +5,12 @@ import { BehaviorSubject } from 'rxjs';
 @Injectable()
 export class SearchService {
   readonly term$ = new BehaviorSubject<string>('');
-  set(term: string): void { this.term$.next(term.trim().toLowerCase()); }
-  clear(): void { this.term$.next(''); }
+/**
+ * Updates the shared search term after trimming and normalizing it.
+ */
+    set(term: string): void { this.term$.next(term.trim().toLowerCase()); }
+/**
+ * Clears the shared search term.
+ */
+    clear(): void { this.term$.next(''); }
 }

@@ -1,3 +1,4 @@
+/* Arranges the activity summary and action within a compact card. */
 .act { display: flex; flex-direction: column; gap: 8px; height: 100%; }
 .act__image { width: 100%; max-height: 220px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: var(--surface, #f3f4f6); }
 .act__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }

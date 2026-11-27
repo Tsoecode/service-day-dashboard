@@ -45,5 +45,8 @@ export class IconComponent {
   @Input() set name(value: string) {
     this.svg = this.sanitizer.bypassSecurityTrustHtml(PATHS[value] ?? ''); // static, trusted strings only
   }
-  constructor(private sanitizer: DomSanitizer) {}
+/**
+ * Maps supported icon names to their SVG path data.
+ */
+    constructor(private sanitizer: DomSanitizer) {}
 }

@@ -4,6 +4,9 @@ import { Observable, catchError, EMPTY, shareReplay, switchMap, tap } from 'rxjs
 import { Registration } from '../models';
 import { SyncService } from './sync.service';
 
+/**
+ * Provides the registration feature for the application.
+ */
 @Injectable()
 export class RegistrationService {
   /** Employee: own registrations. Admin: every registration. */
@@ -12,17 +15,29 @@ export class RegistrationService {
     shareReplay({ bufferSize: 1, refCount: true })
   );
 
-  constructor(private http: HttpClient, private sync: SyncService) {}
+/**
+ * Creates this class and sets up its dependencies.
+ */
+    constructor(private http: HttpClient, private sync: SyncService) {}
 
-  register(activityId: string): Observable<Registration> {
+/**
+ * Submits an employee registration for the selected activity.
+ */
+    register(activityId: string): Observable<Registration> {
     return this.http.post<Registration>('/api/registrations', { activityId }).pipe(tap(() => this.sync.refresh()));
   }
 
-  changeActivity(registrationId: string, activityId: string): Observable<Registration> {
+/**
+ * Moves a registration to another activity.
+ */
+    changeActivity(registrationId: string, activityId: string): Observable<Registration> {
     return this.http.put<Registration>(`/api/registrations/${registrationId}`, { activityId }).pipe(tap(() => this.sync.refresh()));
   }
 
-  withdraw(registrationId: string): Observable<unknown> {
+/**
+ * Cancels the selected activity registration.
+ */
+    withdraw(registrationId: string): Observable<unknown> {
     return this.http.delete(`/api/registrations/${registrationId}`).pipe(tap(() => this.sync.refresh()));
   }
 }

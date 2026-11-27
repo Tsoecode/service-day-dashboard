@@ -18,6 +18,9 @@ const routes: Routes = [
   { path: '**', redirectTo: '' }
 ];
 
+/**
+ * Defines the application routes and their role-based access guards.
+ */
 @NgModule({
   imports: [RouterModule.forRoot(routes)],
   exports: [RouterModule]

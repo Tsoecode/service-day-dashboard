@@ -1,5 +1,5 @@
 import { NgModule, Optional, SkipSelf } from '@angular/core';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { mockBackendInterceptor } from './mock/mock-backend.interceptor';
 import { MockBackendService } from './mock/mock-backend.service';
 import {
@@ -14,14 +14,17 @@ import {
  */
 @NgModule({
   providers: [
-    provideHttpClient(withInterceptors([authErrorInterceptor, sessionInterceptor, mockBackendInterceptor])),
+    provideHttpClient(withXhr(), withInterceptors([authErrorInterceptor, sessionInterceptor, mockBackendInterceptor])),
     MockBackendService,
     AuthService, SyncService, ClockService, SearchService, ToastService,
     ActivityService, RegistrationService, NotificationService, CheckInService, DemoService, UserService
   ]
 })
 export class CoreModule {
-  constructor(@Optional() @SkipSelf() parent?: CoreModule) {
+/**
+ * Configures the application-wide services, interceptors, and guards.
+ */
+    constructor(@Optional() @SkipSelf() parent?: CoreModule) {
     if (parent) throw new Error('CoreModule is already loaded. Import it in AppModule only.');
   }
 }

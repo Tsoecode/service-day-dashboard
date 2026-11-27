@@ -1,5 +1,8 @@
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 
+/**
+ * Displays a dashboard statistic with its label and supporting value.
+ */
 @Component({
   standalone: false,
   selector: 'app-stat-card',
