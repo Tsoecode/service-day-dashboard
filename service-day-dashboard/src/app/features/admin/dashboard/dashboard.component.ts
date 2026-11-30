@@ -27,7 +27,7 @@ export class AdminDashboardComponent {
     map(([activities, regs, now, term]) => {
       const offered = activities.reduce((s, a) => s + a.maxParticipants, 0);
       const taken = activities.reduce((s, a) => s + a.registeredCount, 0);
-      const chart: BarDatum[] = activities.map(a => ({ label: a.ngoName, value: a.registeredCount, total: a.maxParticipants }));
+      const chart: BarDatum[] = activities.map(a => ({ key: a.id, label: a.ngoName, value: a.registeredCount, total: a.maxParticipants }));
       const rows = activities.filter(a => !term || `${a.title} ${a.ngoName} ${a.location}`.toLowerCase().includes(term));
       return {
         now, rows, chart, offered, taken,

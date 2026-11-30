@@ -45,7 +45,7 @@
       <p class="muted">Moving from <strong>{{ changing.activity.title }}</strong>. Choose another available activity:</p>
       @if (vm.alternatives.length) {
         <ul class="choices">
-          @for (a of vm.alternatives; track a) {
+          @for (a of vm.alternatives; track a.id) {
             <li>
               <label>
                 <input type="radio" name="alt" [checked]="chosen?.id === a.id" (change)="chosen = a" />

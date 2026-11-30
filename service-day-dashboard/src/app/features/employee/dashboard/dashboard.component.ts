@@ -34,7 +34,7 @@ export class EmployeeDashboardComponent {
       const closingSoon = open.filter(a => new Date(a.cutoffAt).getTime() - now < 48 * 3600_000);
       const offered = upcoming.reduce((s, a) => s + a.maxParticipants, 0);
       const taken = upcoming.reduce((s, a) => s + a.registeredCount, 0);
-      const chart: BarDatum[] = upcoming.slice(0, 8).map(a => ({ label: a.ngoName, value: a.registeredCount, total: a.maxParticipants }));
+      const chart: BarDatum[] = upcoming.slice(0, 8).map(a => ({ key: a.id, label: a.ngoName, value: a.registeredCount, total: a.maxParticipants }));
       const rows = upcoming.filter(a => !term || `${a.title} ${a.ngoName} ${a.location} ${a.serviceType}`.toLowerCase().includes(term));
       return {
         now, unread, registeredIds, rows, chart,

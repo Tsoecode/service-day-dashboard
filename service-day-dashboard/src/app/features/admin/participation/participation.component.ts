@@ -32,6 +32,7 @@ export class ParticipationComponent {
       const registeredUsers = new Set(regs.map(r => r.userId));
       const departments = [...new Set(employees.map(e => e.department))].sort();
       const deptChart: BarDatum[] = departments.map(d => ({
+        key: d,
         label: d,
         value: new Set(regs.filter(r => r.department === d).map(r => r.userId)).size,
         total: employees.filter(e => e.department === d).length

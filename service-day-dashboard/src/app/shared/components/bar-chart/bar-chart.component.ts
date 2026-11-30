@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 /**
  * Describes bar datum data used by the application.
  */
-export interface BarDatum { label: string; value: number; total: number; }
+export interface BarDatum { key: string; label: string; value: number; total: number; }
 
 /**
  * Renders chart totals and proportionate bars for dashboard data.

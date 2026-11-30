@@ -1,6 +1,6 @@
 <!-- Displays activity values as a labeled bar chart. -->
 <div class="chart" role="img" aria-label="Slots taken versus slots offered per activity">
-  @for (d of data; track d) {
+  @for (d of data; track d.key) {
     <div class="col" [title]="d.label + ': ' + d.value + ' / ' + d.total + ' slots taken'">
       <span class="tip">{{ d.value }}/{{ d.total }}</span>
       <div class="track" [style.height.%]="height(d)">

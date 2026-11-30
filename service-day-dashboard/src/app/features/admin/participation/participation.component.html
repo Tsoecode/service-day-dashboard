@@ -24,7 +24,7 @@
     <section class="card" aria-labelledby="pa">
       <div class="card__head"><div><h2 class="card__title" id="pa">Participation by NGO activity</h2><p class="card__sub">Expand an activity to see who registered</p></div></div>
       <ul class="acts">
-        @for (r of vm.rows; track r) {
+        @for (r of vm.rows; track r.activity.id) {
           <li>
             <div class="acts__row">
               <button type="button" class="acts__main" [attr.aria-expanded]="r.open" (click)="toggle(r.activity.id)">
@@ -47,7 +47,7 @@
                   <table class="table stackable">
                     <thead><tr><th>Employee</th><th>Department</th><th>Registered</th><th>Check-in</th></tr></thead>
                     <tbody>
-                      @for (p of r.people; track p) {
+                      @for (p of r.people; track p.id) {
                         <tr>
                           <td data-label="Employee">{{ p.userName }}</td>
                           <td data-label="Department">{{ p.department }}</td>

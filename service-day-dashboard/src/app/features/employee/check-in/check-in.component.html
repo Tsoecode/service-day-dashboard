@@ -43,7 +43,7 @@
     <p class="card__sub">Registered activities starting within the next or last 24 hours</p>
     @if (mine$ | async; as list) {
       <ul class="today">
-        @for (x of list; track x) {
+        @for (x of list; track x.reg.id) {
           <li>
             <div>
               <strong>{{ x.activity.title }}</strong>

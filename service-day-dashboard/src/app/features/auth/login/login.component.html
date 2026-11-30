@@ -75,7 +75,7 @@
       <div class="demo">
         <p>Prototype accounts — tap to fill</p>
         <div class="demo__row">
-          @for (a of demoAccounts; track a) {
+          @for (a of demoAccounts; track a.email) {
             <button type="button" (click)="useDemo(a)">{{ a.label }}</button>
           }
         </div>

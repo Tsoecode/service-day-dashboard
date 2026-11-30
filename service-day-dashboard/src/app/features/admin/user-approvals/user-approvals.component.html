@@ -11,7 +11,7 @@
   @if (users.length) {
     <div class="table-wrap"><table class="table stackable">
       <thead><tr><th>Name</th><th>Email</th><th>Department</th><th>Job title</th><th>Actions</th></tr></thead>
-      <tbody>@for (user of users; track user) {
+      <tbody>@for (user of users; track user.id) {
         <tr>
           <td data-label="Name">{{ user.name }}</td><td data-label="Email">{{ user.email }}</td><td data-label="Department">{{ user.department }}</td><td data-label="Job title">{{ user.jobTitle }}</td>
           <td data-label="Actions" class="actions">
@@ -41,7 +41,7 @@
 @if (filteredHistory.length) {
   <div class="table-wrap"><table class="table stackable">
     <thead><tr><th>Decision time</th><th>Applicant</th><th>Email</th><th>Department / title</th><th>Decision</th><th>Account status</th><th>Message</th><th>Reviewed by</th><th></th></tr></thead>
-    <tbody>@for (item of filteredHistory; track item) {
+    <tbody>@for (item of filteredHistory; track item.id) {
       <tr>
         <td data-label="Decision time">{{ item.decidedAt | date:'medium' }}</td>
         <td data-label="Applicant">{{ item.name }}</td>

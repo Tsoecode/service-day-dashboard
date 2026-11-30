@@ -7,7 +7,7 @@
     </a>
 
     <nav class="menu">
-      @for (item of nav; track item) {
+      @for (item of nav; track item.link) {
         <a class="menu__item" [routerLink]="item.link" routerLinkActive="is-active">
           <app-icon [name]="item.icon"></app-icon>
           <span>{{ item.label }}</span>

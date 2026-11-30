@@ -5,7 +5,7 @@
       <div class="field picker">
         <label for="act">Activity</label>
         <select id="act" class="input" (change)="selectedId$.next($any($event.target).value)">
-          @for (a of vm.activities; track a) {
+          @for (a of vm.activities; track a.id) {
             <option [value]="a.id" [selected]="a.id === vm.activity?.id">{{ a.title }} — {{ a.ngoName }} ({{ a.startAt | date: 'd MMM' }})</option>
           }
         </select>
@@ -54,7 +54,7 @@
               <table class="table stackable">
                 <thead><tr><th>Employee</th><th>Department</th><th>Arrival time</th></tr></thead>
                 <tbody>
-                  @for (p of vm.people; track p) {
+                  @for (p of vm.people; track p.id) {
                     <tr>
                       <td data-label="Employee">{{ p.userName }}</td>
                       <td data-label="Department">{{ p.department }}</td>
@@ -80,7 +80,7 @@
         <table class="table stackable">
           <thead><tr><th>Activity</th><th class="num">Registered</th><th class="num">Checked in</th><th class="num">No-show / pending</th><th class="num">Attendance</th></tr></thead>
           <tbody>
-            @for (s of vm.summary; track s) {
+            @for (s of vm.summary; track s.activity.id) {
               <tr>
                 <td data-label="Activity"><span class="title">{{ s.activity.title }}</span><span class="sub">{{ s.activity.ngoName }} · {{ s.activity.startAt | date: 'd MMM y' }}</span></td>
                 <td data-label="Registered" class="num">{{ s.registered }}</td>

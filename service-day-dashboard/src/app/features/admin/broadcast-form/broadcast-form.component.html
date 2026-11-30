@@ -22,7 +22,7 @@
         <label for="bf-activity">Activity</label>
         <select id="bf-activity" class="input" formControlName="activityId" [class.invalid]="invalid('activityId')">
           <option value="">Select an activity</option>
-          @for (a of activities; track a) {
+          @for (a of activities; track a.id) {
             <option [value]="a.id">{{ a.title }} — {{ a.ngoName }}</option>
           }
         </select>
