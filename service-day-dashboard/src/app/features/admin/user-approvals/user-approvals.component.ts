@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { User } from '../../../core/models';
 import { ApprovalHistoryEntry, ToastService, UserService } from '../../../core/services';
 
@@ -39,7 +39,7 @@ export class UserApprovalsComponent implements OnInit {
 /**
  * Creates this class and sets up its dependencies.
  */
-    constructor(private usersApi: UserService, private toast: ToastService) {}
+    constructor(private usersApi: UserService, private toast: ToastService, private cdr: ChangeDetectorRef) {}
 
 /**
  * Runs the ng on init lifecycle task.
@@ -79,10 +79,12 @@ export class UserApprovalsComponent implements OnInit {
         this.decisionMessage = '';
         this.loadHistory();
         this.toast.success(`${user.name} ${decision === 'approved' ? 'was approved' : 'was rejected'}.`);
+        this.cdr.markForCheck();
       },
       error: (e: HttpErrorResponse) => {
         this.busyId = '';
         this.error = e.error?.message ?? 'Unable to save this decision.';
+        this.cdr.markForCheck();
       }
     });
   }
@@ -99,10 +101,12 @@ export class UserApprovalsComponent implements OnInit {
         this.busyId = '';
         this.loadHistory();
         this.toast.success(`Account for ${user.name} was permanently deleted.`);
+        this.cdr.markForCheck();
       },
       error: (e: HttpErrorResponse) => {
         this.busyId = '';
         this.error = e.error?.message ?? 'Unable to delete this account.';
+        this.cdr.markForCheck();
       }
     });
   }
@@ -119,10 +123,12 @@ export class UserApprovalsComponent implements OnInit {
         this.users = this.users.filter(entry => entry.id !== item.userId);
         this.busyId = '';
         this.toast.success(`Account and history for ${item.name} permanently deleted.`);
+        this.cdr.markForCheck();
       },
       error: (e: HttpErrorResponse) => {
         this.busyId = '';
         this.error = e.error?.message ?? 'Unable to delete this history record.';
+        this.cdr.markForCheck();
       }
     });
   }
@@ -135,10 +141,12 @@ export class UserApprovalsComponent implements OnInit {
       next: history => {
         this.history = history;
         this.historyLoading = false;
+        this.cdr.markForCheck();
       },
       error: (e: HttpErrorResponse) => {
         this.historyLoading = false;
         this.error = e.error?.message ?? 'Unable to load approval history.';
+        this.cdr.markForCheck();
       }
     });
   }
@@ -151,10 +159,12 @@ export class UserApprovalsComponent implements OnInit {
       next: users => {
         this.users = users;
         this.loading = false;
+        this.cdr.markForCheck();
       },
       error: (e: HttpErrorResponse) => {
         this.loading = false;
         this.error = e.error?.message ?? 'Unable to load approval requests.';
+        this.cdr.markForCheck();
       }
     });
   }
