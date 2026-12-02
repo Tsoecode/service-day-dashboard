@@ -1,18 +1,32 @@
-# Service Day Dashboard (Angular 22)
+# Service Day Dashboard (Angular 22 + Express)
 
-Front-end only prototype for the corporate CSR "Service Day" case study (employees view/register for NGO
-activities; administrators manage NGOs, monitor participation, send notifications and run QR check-in).
-No real back-end: an HTTP interceptor simulates a REST API (see *Mock back-end*).
+A full-stack Service Day application for the corporate CSR case study. The Angular SPA uses an Express REST API with MongoDB persistence, JWT authentication, QR check-in, in-app notifications, and configurable scheduled email reminders.
 
 ## 1. Install & run
 Requirements: **Node.js 20.19+ or 22+** and npm.
 
 ```bash
-npm install            # installs Angular + the `qrcode` package
-npm start              # dev server -> http://localhost:4200
-npm run build          # production build in dist/
+npm install
+Copy-Item .env.example .env
+# Edit .env and set JWT_SECRET to a private random value of at least 32 characters.
+# Set MONGODB_URI to your local MongoDB or Atlas connection URI.
+npm start              # starts the Express API (port 3000) and Angular (port 4200)
+npm run build          # production frontend build in dist/
 ```
-(`npm start` = `ng serve`.) Initial JS payload is ~113 kB gzip; admin/employee/auth modules are lazy-loaded.
+`npm run dev` starts the frontend and restarts the API when server files change. The Angular dev server proxies `/api` to Express. To allow a phone on the same network to scan check-in QR links, access the Angular app using the computer's LAN address; set `CLIENT_ORIGIN` in `.env` to the frontend origin if it isn't localhost.
+
+### MongoDB setup
+The API requires MongoDB. For local development, install and start MongoDB Community Server, then keep the example URI in `.env`. For MongoDB Atlas:
+1. Create a free cluster at [MongoDB Atlas](https://cloud.mongodb.com/).
+2. In **Database Access**, create a database user and save its password privately.
+3. In **Network Access**, allow only your current public IP address (avoid `0.0.0.0/0`).
+4. Select **Connect → Drivers**, copy the connection URI, replace `<password>` with the database user's password, and add `/service-day-dashboard` before any query options.
+5. Put the URI in local `.env` as `MONGODB_URI=...`; never commit `.env` or share the URI.
+
+On first startup, MongoDB is seeded from `public/data/*.json`. Later restarts load persisted data from MongoDB. The API does not start until its initial MongoDB connection succeeds.
+
+### Email setup (optional)
+Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, and `MAIL_FROM` in `.env` to send email. Without SMTP credentials, notifications remain available in-app and scheduled email sending is skipped. The scheduler checks every minute for configured reminders (for example, 1 week, 3 days, and 1 day before an activity).
 
 ## 2. Demo accounts
 | Role | Email | Password |
@@ -37,13 +51,12 @@ Modules
 - `LayoutModule`: shell (sidebar, top bar, search).
 - Lazy feature modules: `AuthModule`, `EmployeeModule`, `AdminModule` (guards: `authGuard`, `roleGuard`, `guestGuard`).
 
-## 4. Mock back-end (async / AJAX requirement)
-- `core/mock/mock-backend.service.ts` loads seed JSON via `HttpClient` (`public/data/*.json`), then serves
-  `GET/POST/PUT/DELETE /api/**` with 200–450 ms latency and real status codes (400/401/403/404/409).
-- Business rules enforced "server-side": slot capacity (no overbooking), registration cut-off, edit/cancel only until
-  cut-off, one-at-a-time time-overlap prevention, check-in window (1 h before start → end), duplicate check-in.
-- Pages update **without reload**: `SyncService` re-fetches every 5 s, after every mutation, and on cross-tab changes.
-- Scheduler simulation: reminders at 1 week / 3 days / 1 day (configurable) and automatic "last slots" urgent alerts.
+## 4. Express back-end
+- `server/index.js` implements the Express REST API and persists application data in MongoDB through Mongoose. An empty database is seeded from `public/data/*.json` on first launch.
+- JWT bearer authentication protects API routes; administrator and employee actions use role checks. User passwords are hashed with bcrypt after first successful demo login and for newly registered users.
+- Activity and registration routes enforce capacity, registration cut-off, overlapping activity, and attendance-window rules. Admin-generated QR tokens are cryptographically random; QR codes contain a URL that can be opened on another device while both devices can reach the server.
+- Scheduled reminders run once per minute using node-cron and create in-app notifications. Configure SMTP in `.env` to email registered employees for reminders and administrator broadcasts; notifications remain available in-app when SMTP is not configured.
+- Pages refresh without reload: `SyncService` polls the API every 5 seconds and after each mutation.
 
 ## 5. Use-case coverage
 | Use case | Implementation |
@@ -56,15 +69,13 @@ Modules
 | 6 QR check-in | Admin generates/regenerates/downloads QR; employee scans (camera via `BarcodeDetector` where supported) or enters code / opens link; arrival time recorded; live attendance + per-activity report + CSV export |
 
 ## 6. Packages (NPM)
-`@angular/*` (framework, router, forms, HttpClient), `rxjs` (async streams), `qrcode` (QR generation, lazy-loaded
-only on the admin check-in page). No UI/CSS framework or icon font is used, to keep the app light.
+`@angular/*` (framework, router, forms, HttpClient), `rxjs` (async streams), `qrcode` (QR generation), `express` (REST API), `bcryptjs` (password hashing), `jsonwebtoken` (JWT sessions), `helmet`/`cors` (HTTP security and cross-origin access), `node-cron` (reminder schedule), and `nodemailer` (SMTP email).
 
 ## 7. Notes / assumptions
 - The brief title says BIT306 while files are BIT210; confirm the code with your lecturer.
 - An employee may join several activities, but **overlapping times are rejected** (the case study only says
   "changing to another activity", so this is a documented assumption).
 - Login social buttons / register link from the reference image were omitted: not in the requirements.
-- The QR code encodes `/employee/check-in?code=…`; because the mock database lives in one browser, scan it in the
-  same browser (or type the code). A real back-end would remove this limitation.
+- The QR code encodes `/employee/check-in?code=…`. Scanning from another device requires both the phone and server computer to be reachable on the same network, plus the employee must be signed in on the phone.
 - Cut-off/start dates in the seed JSON are relative to first load so the demo always has open, closing, ongoing and past activities.
 - Passwords are plain text in mock JSON – acceptable for a prototype only.

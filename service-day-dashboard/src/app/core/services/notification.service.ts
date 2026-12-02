@@ -4,13 +4,15 @@ import { Observable, catchError, EMPTY, map, shareReplay, switchMap, tap } from 
 import { AppNotification, BroadcastRequest, ReminderSettings } from '../models';
 import { SyncService } from './sync.service';
 
+const API_BASE_URL = (globalThis as typeof globalThis & { __SERVICE_DAY_API_URL__?: string }).__SERVICE_DAY_API_URL__ ?? '';
+
 /**
  * Provides the notification feature for the application.
  */
 @Injectable()
 export class NotificationService {
   readonly notifications$: Observable<AppNotification[]> = this.sync.tick$.pipe(
-    switchMap(() => this.http.get<AppNotification[]>('/api/notifications').pipe(catchError(() => EMPTY))),
+    switchMap(() => this.http.get<AppNotification[]>(`${API_BASE_URL}/api/notifications`).pipe(catchError(() => EMPTY))),
     shareReplay({ bufferSize: 1, refCount: true })
   );
 
@@ -25,34 +27,34 @@ export class NotificationService {
  * Sends a notification to the audience selected in the request.
  */
     broadcast(request: BroadcastRequest): Observable<AppNotification> {
-    return this.http.post<AppNotification>('/api/notifications/broadcast', request).pipe(tap(() => this.sync.refresh()));
+    return this.http.post<AppNotification>(`${API_BASE_URL}/api/notifications/broadcast`, request).pipe(tap(() => this.sync.refresh()));
   }
 
 /**
  * Marks the selected notification as read.
  */
     markRead(id: string): Observable<unknown> {
-    return this.http.put(`/api/notifications/${id}/read`, {}).pipe(tap(() => this.sync.refresh()));
+    return this.http.put(`${API_BASE_URL}/api/notifications/${id}/read`, {}).pipe(tap(() => this.sync.refresh()));
   }
 
 /**
  * Marks every notification for the current user as read.
  */
     markAllRead(): Observable<unknown> {
-    return this.http.post('/api/notifications/read-all', {}).pipe(tap(() => this.sync.refresh()));
+    return this.http.post(`${API_BASE_URL}/api/notifications/read-all`, {}).pipe(tap(() => this.sync.refresh()));
   }
 
 /**
  * Loads the saved reminder settings.
  */
     getSettings(): Observable<ReminderSettings> {
-    return this.http.get<ReminderSettings>('/api/reminder-settings');
+    return this.http.get<ReminderSettings>(`${API_BASE_URL}/api/reminder-settings`);
   }
 
 /**
  * Saves the updated reminder settings.
  */
     saveSettings(settings: ReminderSettings): Observable<ReminderSettings> {
-    return this.http.put<ReminderSettings>('/api/reminder-settings', settings);
+    return this.http.put<ReminderSettings>(`${API_BASE_URL}/api/reminder-settings`, settings);
   }
 }

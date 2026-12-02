@@ -4,6 +4,7 @@ import { BehaviorSubject, Observable, map, tap } from 'rxjs';
 import { LoginRequest, RegisterRequest, Session, User } from '../models';
 
 const SESSION_KEY = 'sdd-session';
+const API_BASE_URL = (globalThis as typeof globalThis & { __SERVICE_DAY_API_URL__?: string }).__SERVICE_DAY_API_URL__ ?? '';
 
 /**
  * Provides the auth feature for the application.
@@ -45,14 +46,14 @@ export class AuthService {
  * Creates an employee account from the submitted registration details.
  */
     register(details: RegisterRequest): Observable<User> {
-    return this.http.post<User>('/api/auth/register', details);
+    return this.http.post<User>(`${API_BASE_URL}/api/auth/register`, details);
   }
 
 /**
  * Fetches the latest user profile and updates the active session.
  */
     refreshUser(): Observable<User> {
-    return this.http.get<User>('/api/users/me').pipe(tap(user => {
+    return this.http.get<User>(`${API_BASE_URL}/api/users/me`).pipe(tap(user => {
       const session = this.session$.value;
       if (session) {
         const updated = { ...session, user };
@@ -66,7 +67,7 @@ export class AuthService {
  * Authenticates with the selected role and stores the returned session.
  */
     login(credentials: LoginRequest, role: 'admin' | 'employee' = 'employee'): Observable<Session> {
-    return this.http.post<Session>(role === 'admin' ? '/api/auth/admin-login' : '/api/auth/login', credentials).pipe(
+    return this.http.post<Session>(`${API_BASE_URL}${role === 'admin' ? '/api/auth/admin-login' : '/api/auth/login'}`, credentials).pipe(
       tap(session => {
         sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
         this.session$.next(session);

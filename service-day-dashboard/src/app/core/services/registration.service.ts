@@ -4,6 +4,8 @@ import { Observable, catchError, EMPTY, shareReplay, switchMap, tap } from 'rxjs
 import { Registration } from '../models';
 import { SyncService } from './sync.service';
 
+const API_BASE_URL = (globalThis as typeof globalThis & { __SERVICE_DAY_API_URL__?: string }).__SERVICE_DAY_API_URL__ ?? '';
+
 /**
  * Provides the registration feature for the application.
  */
@@ -11,7 +13,7 @@ import { SyncService } from './sync.service';
 export class RegistrationService {
   /** Employee: own registrations. Admin: every registration. */
   readonly registrations$: Observable<Registration[]> = this.sync.tick$.pipe(
-    switchMap(() => this.http.get<Registration[]>('/api/registrations').pipe(catchError(() => EMPTY))),
+    switchMap(() => this.http.get<Registration[]>(`${API_BASE_URL}/api/registrations`).pipe(catchError(() => EMPTY))),
     shareReplay({ bufferSize: 1, refCount: true })
   );
 
@@ -24,20 +26,20 @@ export class RegistrationService {
  * Submits an employee registration for the selected activity.
  */
     register(activityId: string): Observable<Registration> {
-    return this.http.post<Registration>('/api/registrations', { activityId }).pipe(tap(() => this.sync.refresh()));
+    return this.http.post<Registration>(`${API_BASE_URL}/api/registrations`, { activityId }).pipe(tap(() => this.sync.refresh()));
   }
 
 /**
  * Moves a registration to another activity.
  */
     changeActivity(registrationId: string, activityId: string): Observable<Registration> {
-    return this.http.put<Registration>(`/api/registrations/${registrationId}`, { activityId }).pipe(tap(() => this.sync.refresh()));
+    return this.http.put<Registration>(`${API_BASE_URL}/api/registrations/${registrationId}`, { activityId }).pipe(tap(() => this.sync.refresh()));
   }
 
 /**
  * Cancels the selected activity registration.
  */
     withdraw(registrationId: string): Observable<unknown> {
-    return this.http.delete(`/api/registrations/${registrationId}`).pipe(tap(() => this.sync.refresh()));
+    return this.http.delete(`${API_BASE_URL}/api/registrations/${registrationId}`).pipe(tap(() => this.sync.refresh()));
   }
 }

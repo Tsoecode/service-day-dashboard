@@ -4,6 +4,8 @@ import { Observable, tap } from 'rxjs';
 import { Activity, Registration } from '../models';
 import { SyncService } from './sync.service';
 
+const API_BASE_URL = (globalThis as typeof globalThis & { __SERVICE_DAY_API_URL__?: string }).__SERVICE_DAY_API_URL__ ?? '';
+
 /**
  * Provides the check in feature for the application.
  */
@@ -18,7 +20,7 @@ export class CheckInService {
  * Submits the QR code to record a participant check-in.
  */
     checkIn(code: string): Observable<{ registration: Registration; activity: Activity }> {
-    return this.http.post<{ registration: Registration; activity: Activity }>('/api/checkin', { code })
+    return this.http.post<{ registration: Registration; activity: Activity }>(`${API_BASE_URL}/api/checkin`, { code })
       .pipe(tap(() => this.sync.refresh()));
   }
 }

@@ -1,0 +1,174 @@
+﻿import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import cron from 'node-cron';
+import nodemailer from 'nodemailer';
+import mongoose from 'mongoose';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = dirname(fileURLToPath(import.meta.url));
+const PORT = Number(process.env.PORT || 3000);
+const JWT_SECRET = process.env.JWT_SECRET;
+const MONGODB_URI = process.env.MONGODB_URI;
+if (!JWT_SECRET || JWT_SECRET.length < 32) throw new Error('Set JWT_SECRET to a random secret of at least 32 characters.');
+if (!MONGODB_URI) throw new Error('Set MONGODB_URI to your MongoDB connection string.');
+
+const dbSchema = new mongoose.Schema({
+  users: { type: [mongoose.Schema.Types.Mixed], required: true },
+  approvalHistory: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  activities: { type: [mongoose.Schema.Types.Mixed], required: true },
+  registrations: { type: [mongoose.Schema.Types.Mixed], required: true },
+  notifications: { type: [mongoose.Schema.Types.Mixed], required: true },
+  settings: { type: mongoose.Schema.Types.Mixed, required: true },
+  sentKeys: { type: [String], default: [] }
+}, { timestamps: true, minimize: false });
+const Database = mongoose.model('ServiceDayDatabase', dbSchema);
+
+function seedDatabase() {
+  const users = JSON.parse(readFileSync(join(root, '..', 'public', 'data', 'users.json'), 'utf8'));
+  const now = Date.now();
+  const iso = time => new Date(time).toISOString();
+  const activities = JSON.parse(readFileSync(join(root, '..', 'public', 'data', 'activities.json'), 'utf8')).map(a => ({
+    id: a.id, ngoName: a.ngoName, title: a.title, serviceType: a.serviceType, description: a.description,
+    imageUrl: a.imageUrl ?? null, location: a.location, startAt: iso(now + a.startsInHours * 3600000),
+    endAt: iso(now + (a.startsInHours + a.durationHours) * 3600000), cutoffAt: iso(now + a.cutoffInHours * 3600000),
+    maxParticipants: a.maxParticipants, qrToken: null, createdAt: iso(now - 20 * 86400000)
+  }));
+  const activityById = new Map(activities.map(a => [a.id, a]));
+  const registrations = JSON.parse(readFileSync(join(root, '..', 'public', 'data', 'registrations.json'), 'utf8')).map(r => ({
+    id: r.id, userId: r.userId, activityId: r.activityId, registeredAt: iso(now - r.registeredHoursAgo * 3600000),
+    status: 'registered', cancelledAt: null,
+    checkedInAt: r.checkedInMinutesAfterStart == null ? null : iso(Date.parse(activityById.get(r.activityId).startAt) + r.checkedInMinutesAfterStart * 60000)
+  }));
+  for (const id of ['a6', 'a8']) { const activity = activityById.get(id); if (activity) activity.qrToken = `SDQR-${id.toUpperCase()}-${randomBytes(5).toString('hex').toUpperCase()}`; }
+  const notifications = JSON.parse(readFileSync(join(root, '..', 'public', 'data', 'notifications.json'), 'utf8')).map(n => ({
+    id: n.id, audience: n.audience, recipientIds: n.recipientIds, recipientLabel: n.recipientLabel, ngoName: n.ngoName,
+    activityId: n.activityId, type: n.type, title: n.title, message: n.message, urgent: n.urgent,
+    createdAt: iso(now - n.hoursAgo * 3600000), readBy: []
+  }));
+  const settings = JSON.parse(readFileSync(join(root, '..', 'public', 'data', 'reminder-settings.json'), 'utf8'));
+    return { users, approvalHistory: [], activities, registrations, notifications, settings, sentKeys: [] };
+}
+
+let db;
+let writeQueue = Promise.resolve();
+function persist() {
+  const snapshot = structuredClone(db);
+  writeQueue = writeQueue.then(() => Database.findOneAndUpdate({}, { $set: snapshot }, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }));
+  return writeQueue;
+}
+const app = express();
+app.use(helmet());
+app.use(cors({ origin: process.env.CLIENT_ORIGIN?.split(',') || true }));
+app.use(express.json({ limit: '1mb' }));
+app.use((_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
+
+let dbReady;
+app.use('/api', (req, res, next) => {
+  if (req.path === '/health') return next();
+  dbReady.then(() => {
+    const sendJson = res.json.bind(res);
+    res.json = body => {
+      writeQueue.then(() => sendJson(body)).catch(next);
+      return res;
+    };
+    next();
+  }).catch(next);
+});
+
+class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
+const fail = (status, message) => { throw new HttpError(status, message); };
+const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const withDb = handler => asyncRoute(async (req, res, next) => { await dbReady; return handler(req, res, next); });
+function issueToken(user) { return jwt.sign({ sub: user.id }, JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '8h', issuer: 'service-day-dashboard' }); }
+function safeUser(user) { const { password, ...publicFields } = user; return publicFields; }
+function publicHistory(record) { const { decidedBy, ...publicFields } = record; return publicFields; }
+function auth(req, _res, next) {
+  try {
+    const value = req.get('authorization') || '';
+    if (!value.startsWith('Bearer ')) return fail(401, 'Sign in to continue.');
+    const claims = jwt.verify(value.slice(7), JWT_SECRET, { issuer: 'service-day-dashboard' });
+    const user = db.users.find(u => u.id === claims.sub);
+    if (!user) return fail(401, 'Account not found.');
+    req.user = user;
+    next();
+  } catch (error) { next(error instanceof HttpError ? error : new HttpError(401, 'Session expired. Please sign in again.')); }
+}
+function admin(req, _res, next) { if (req.user.role !== 'admin') return next(new HttpError(403, 'Administrator access required.')); next(); }
+function employee(req, _res, next) { if (req.user.role !== 'employee') return next(new HttpError(403, 'Employee access required.')); if (req.user.status !== 'approved') return next(new HttpError(403, 'Your account is awaiting approval.')); next(); }
+const id = prefix => `${prefix}${randomUUID()}`;
+function publicActivity(a) { return { ...a, registeredCount: db.registrations.filter(r => r.activityId === a.id && r.status === 'registered').length }; }
+function publicRegistration(r) { const user = db.users.find(u => u.id === r.userId); const activity = db.activities.find(a => a.id === r.activityId); return { ...r, userName: user?.name ?? 'Former employee', department: user?.department ?? '', activityTitle: activity?.title ?? 'Removed activity', ngoName: activity?.ngoName ?? '' }; }
+function notification(n, userId) { return { ...n, recipientCount: n.recipientIds === 'all' ? db.users.filter(u => u.role === 'employee').length : n.recipientIds.length, read: n.readBy.includes(userId) }; }
+function addNotification(n) { const record = { id: id('n'), audience: 'employee', recipientIds: [], recipientLabel: '', ngoName: null, activityId: null, urgent: false, createdAt: new Date().toISOString(), readBy: [], ...n }; db.notifications.unshift(record); return record; }
+function notifyUser(userId, activity, type, title, message) { addNotification({ recipientIds: [userId], recipientLabel: db.users.find(u => u.id === userId)?.name ?? '', activityId: activity?.id ?? null, ngoName: activity?.ngoName ?? null, type, title, message }); }
+function notifyRegistered(activity, type, title, message) { const ids = [...new Set(db.registrations.filter(r => r.activityId === activity.id && r.status === 'registered').map(r => r.userId))]; if (ids.length) addNotification({ recipientIds: ids, recipientLabel: `Registered - ${activity.title}`, activityId: activity.id, ngoName: activity.ngoName, type, title, message }); }
+function checkLastSlots(activity) { const left = activity.maxParticipants - db.registrations.filter(r => r.activityId === activity.id && r.status === 'registered').length; if (left > 0 && left <= 3) { const key = `last:${activity.id}:${left}`; if (!db.sentKeys.includes(key)) { db.sentKeys.push(key); const registered = new Set(db.registrations.filter(r => r.activityId === activity.id && r.status === 'registered').map(r => r.userId)); addNotification({ recipientIds: db.users.filter(u => u.role === 'employee' && !registered.has(u.id)).map(u => u.id), recipientLabel: `Not registered - ${activity.title}`, activityId: activity.id, ngoName: activity.ngoName, type: 'urgent', urgent: true, title: `Only ${left} slot${left === 1 ? '' : 's'} left!`, message: `${activity.title} with ${activity.ngoName} is almost full.` }); } } }
+function findActivity(value) { const activity = db.activities.find(item => item.id === value); if (!activity) fail(404, 'Activity not found.'); return activity; }
+function validateActivity(b) { for (const key of ['ngoName', 'title', 'serviceType', 'description', 'location', 'startAt', 'endAt', 'cutoffAt']) if (!String(b[key] ?? '').trim()) fail(400, `${key} is required.`); const start = Date.parse(b.startAt), end = Date.parse(b.endAt), cutoff = Date.parse(b.cutoffAt), maximum = Number(b.maxParticipants); if (![start, end, cutoff].every(Number.isFinite) || end <= start || cutoff > start || !Number.isInteger(maximum) || maximum < 1) fail(400, 'Activity dates or participant limit are invalid.'); }
+const countFor = activityId => db.registrations.filter(r => r.activityId === activityId && r.status === 'registered').length;
+function assertCanJoin(userId, activity, ignoreId) { if (Date.parse(activity.cutoffAt) <= Date.now()) fail(403, `Registration for ${activity.title} has closed.`); if (countFor(activity.id) >= activity.maxParticipants) fail(409, `${activity.title} is full.`); const mine = db.registrations.filter(r => r.userId === userId && r.status === 'registered' && r.id !== ignoreId); if (mine.some(r => r.activityId === activity.id)) fail(409, 'You are already registered for this activity.'); if (mine.some(r => { const other = db.activities.find(a => a.id === r.activityId); return other && Date.parse(other.startAt) < Date.parse(activity.endAt) && Date.parse(other.endAt) > Date.parse(activity.startAt); })) fail(409, 'This activity overlaps another registration.'); }
+
+app.get('/api/health', (_req, res) => res.json({ status: mongoose.connection.readyState === 1 ? 'ok' : 'unavailable' }));
+app.post('/api/auth/login', withDb(async (req, res) => login(req, res, 'employee')));
+app.post('/api/auth/admin-login', withDb(async (req, res) => login(req, res, 'admin')));
+async function login(req, res, role) { const email = String(req.body.email ?? '').trim().toLowerCase(); const user = db.users.find(u => u.email.toLowerCase() === email); const valid = user && (user.password.startsWith('$2') ? await bcrypt.compare(String(req.body.password ?? ''), user.password) : user.password === String(req.body.password ?? '')); if (!valid || user.role !== role) fail(401, 'Invalid email or password.'); if (user.status === 'rejected') fail(403, user.decisionMessage || 'Your account was not approved.'); if (user.password && !user.password.startsWith('$2')) { user.password = await bcrypt.hash(user.password, 12); await persist(); } res.json({ user: safeUser(user), token: issueToken(user) }); }
+app.post('/api/auth/register', asyncRoute(async (req, res) => { const { name, email, password, department, jobTitle } = req.body; if (![name, email, password, department, jobTitle].every(v => String(v ?? '').trim())) fail(400, 'Complete all required fields.'); if (!/^\S+@\S+\.\S+$/.test(email) || String(password).length < 8) fail(400, 'Enter a valid email and a password of at least 8 characters.'); if (db.users.some(u => u.email.toLowerCase() === email.trim().toLowerCase())) fail(409, 'An account with this email already exists.'); const user = { id: id('u'), name: name.trim(), email: email.trim().toLowerCase(), password: await bcrypt.hash(password, 12), role: 'employee', status: 'unapproved', department: department.trim(), jobTitle: jobTitle.trim() }; db.users.push(user); persist(); res.status(201).json(safeUser(user)); }));
+app.get('/api/users/me', auth, (req, res) => res.json(safeUser(req.user)));
+app.get('/api/users', auth, admin, (_req, res) => res.json(db.users.filter(u => u.role === 'employee' && u.status === 'approved').map(safeUser)));
+app.get('/api/users/pending', auth, admin, (_req, res) => res.json(db.users.filter(u => u.role === 'employee' && u.status === 'unapproved').map(safeUser)));
+app.get('/api/users/approval-history', auth, admin, (_req, res) => res.json((db.approvalHistory ?? []).map(publicHistory)));
+app.delete('/api/users/approval-history/:id', auth, admin, (req, res) => { const record = db.approvalHistory?.find(item => item.id === req.params.id); if (record) { db.users = db.users.filter(user => user.id !== record.userId); db.registrations = db.registrations.filter(r => r.userId !== record.userId); db.notifications = db.notifications.filter(n => n.recipientIds === 'all' || !n.recipientIds.includes(record.userId)); db.approvalHistory = db.approvalHistory.filter(item => item.id !== record.id); } persist(); res.json({ ok: true }); });
+app.post('/api/users/:id/approve', auth, admin, (req, res) => decideUser(req, res, 'approved'));
+app.post('/api/users/:id/reject', auth, admin, (req, res) => decideUser(req, res, 'rejected'));
+function decideUser(req, res, status) { const user = db.users.find(u => u.id === req.params.id && u.status === 'unapproved'); if (!user) fail(404, 'Pending user not found.'); const decidedAt = new Date().toISOString(); user.status = status; user.decisionMessage = String(req.body.message ?? '').trim(); user.decisionAt = decidedAt; db.approvalHistory ??= []; db.approvalHistory.unshift({ id: id('h'), userId: user.id, name: user.name, email: user.email, department: user.department, jobTitle: user.jobTitle, decision: status, message: user.decisionMessage, decidedAt, decidedBy: req.user.id }); notifyUser(user.id, null, status === 'approved' ? 'approval' : 'rejection', status === 'approved' ? 'Account approved' : 'Account not approved', user.decisionMessage || (status === 'approved' ? 'Your account has been approved.' : 'Your account was not approved.')); persist(); res.json(safeUser(user)); }
+app.delete('/api/users/:id', auth, admin, (req, res) => { const target = db.users.find(u => u.id === req.params.id); if (!target || target.role === 'admin') fail(404, 'Employee not found.'); db.users = db.users.filter(u => u.id !== target.id); db.registrations = db.registrations.filter(r => r.userId !== target.id); db.notifications = db.notifications.filter(n => n.recipientIds === 'all' || !n.recipientIds.includes(target.id)); persist(); res.json({ ok: true }); });
+app.get('/api/activities', auth, (_req, res) => res.json(db.activities.map(publicActivity)));
+app.get('/api/activities/:id', auth, (req, res) => res.json(publicActivity(findActivity(req.params.id))));
+app.post('/api/activities', auth, admin, (req, res) => { validateActivity(req.body); const a = { ...req.body, id: id('a'), imageUrl: req.body.imageUrl ?? null, maxParticipants: Number(req.body.maxParticipants), qrToken: null, createdAt: new Date().toISOString() }; db.activities.push(a); persist(); res.status(201).json(publicActivity(a)); });
+app.put('/api/activities/:id', auth, admin, (req, res) => { const a = findActivity(req.params.id); validateActivity(req.body); if (Number(req.body.maxParticipants) < countFor(a.id)) fail(409, 'Maximum cannot be lower than current registrations.'); const changed = ['startAt', 'endAt', 'cutoffAt', 'location', 'maxParticipants', 'title'].some(k => String(a[k]) !== String(req.body[k])); Object.assign(a, req.body, { maxParticipants: Number(req.body.maxParticipants) }); if (changed) notifyRegistered(a, 'update', 'Activity updated', `${a.title} by ${a.ngoName} has been updated. Review the new details.`); persist(); res.json(publicActivity(a)); });
+app.delete('/api/activities/:id', auth, admin, (req, res) => { const a = findActivity(req.params.id); notifyRegistered(a, 'cancellation', 'Activity cancelled', `${a.title} by ${a.ngoName} is no longer available.`); db.registrations.forEach(r => { if (r.activityId === a.id && r.status === 'registered') { r.status = 'cancelled'; r.cancelledAt = new Date().toISOString(); } }); db.activities = db.activities.filter(x => x.id !== a.id); persist(); res.json({ deleted: a.id }); });
+app.post('/api/activities/:id/qr', auth, admin, (req, res) => { const a = findActivity(req.params.id); if (!a.qrToken || req.body.regenerate) a.qrToken = `SDQR-${a.id.toUpperCase()}-${randomBytes(24).toString('hex')}`; persist(); res.json(publicActivity(a)); });
+app.get('/api/registrations', auth, (req, res) => { const list = db.registrations.filter(r => r.status === 'registered' && (req.user.role === 'admin' || r.userId === req.user.id)); res.json(list.map(publicRegistration)); });
+app.post('/api/registrations', auth, employee, (req, res) => { const a = findActivity(req.body.activityId); assertCanJoin(req.user.id, a); const r = { id: id('r'), userId: req.user.id, activityId: a.id, registeredAt: new Date().toISOString(), status: 'registered', cancelledAt: null, checkedInAt: null }; db.registrations.push(r); notifyUser(req.user.id, a, 'registration', 'Registration confirmed', `You are registered for ${a.title} with ${a.ngoName}.`); checkLastSlots(a); persist(); res.status(201).json(publicRegistration(r)); });
+app.put('/api/registrations/:id', auth, employee, (req, res) => { const r = db.registrations.find(item => item.id === req.params.id && item.userId === req.user.id && item.status === 'registered'); if (!r) fail(404, 'Registration not found.'); const current = findActivity(r.activityId); if (Date.parse(current.cutoffAt) <= Date.now()) fail(403, 'The registration cut-off has passed.'); const target = findActivity(req.body.activityId); if (target.id === current.id) fail(400, 'Choose a different activity.'); assertCanJoin(req.user.id, target, r.id); r.activityId = target.id; r.registeredAt = new Date().toISOString(); notifyUser(req.user.id, target, 'update', 'Registration changed', `You moved to ${target.title} with ${target.ngoName}.`); persist(); res.json(publicRegistration(r)); });
+app.delete('/api/registrations/:id', auth, employee, (req, res) => { const r = db.registrations.find(item => item.id === req.params.id && item.userId === req.user.id && item.status === 'registered'); if (!r) fail(404, 'Registration not found.'); const a = findActivity(r.activityId); if (Date.parse(a.cutoffAt) <= Date.now()) fail(403, 'The registration cut-off has passed.'); r.status = 'cancelled'; r.cancelledAt = new Date().toISOString(); notifyUser(req.user.id, a, 'cancellation', 'Registration cancelled', `Your registration for ${a.title} was cancelled.`); persist(); res.json({ cancelled: r.id }); });
+app.post('/api/checkin', auth, employee, (req, res) => { const code = String(req.body.code ?? '').trim(); if (!code) fail(400, 'Enter or scan a QR code.'); const a = db.activities.find(x => x.qrToken && x.qrToken === code); if (!a) fail(404, 'This QR code is not valid.'); const r = db.registrations.find(x => x.activityId === a.id && x.userId === req.user.id && x.status === 'registered'); if (!r) fail(403, `You are not registered for ${a.title}.`); if (r.checkedInAt) fail(409, 'You have already checked in for this activity.'); const now = Date.now(); if (now < Date.parse(a.startAt) - 3600000) fail(400, 'Check-in opens 1 hour before the activity starts.'); if (now > Date.parse(a.endAt)) fail(400, 'This activity has already ended.'); r.checkedInAt = new Date(now).toISOString(); notifyUser(req.user.id, a, 'checkin', 'Checked in', `Your arrival at ${a.title} was recorded.`); persist(); res.json({ registration: publicRegistration(r), activity: publicActivity(a) }); });
+app.get('/api/notifications', auth, (req, res) => { const list = req.user.role === 'admin' ? db.notifications : db.notifications.filter(n => n.audience === 'employee' && (n.recipientIds === 'all' || n.recipientIds.includes(req.user.id))); res.json(list.map(n => notification(n, req.user.id))); });
+app.post('/api/notifications/broadcast', auth, admin, (req, res) => { const { title, message, target, activityId, type } = req.body; if (!String(title ?? '').trim() || !String(message ?? '').trim() || !['all', 'registered', 'unregistered'].includes(target)) fail(400, 'Provide a title, message, and valid audience.'); let recipients = 'all', label = 'All employees', a = null; if (target !== 'all') { a = findActivity(activityId); const registered = new Set(db.registrations.filter(r => r.activityId === a.id && r.status === 'registered').map(r => r.userId)); recipients = db.users.filter(u => u.role === 'employee' && u.status === 'approved' && (target === 'registered' ? registered.has(u.id) : !registered.has(u.id))).map(u => u.id); if (!recipients.length) fail(400, 'There are no employees in the selected audience.'); label = `${target === 'registered' ? 'Registered' : 'Not registered'} - ${a.title}`; } const n = addNotification({ recipientIds: recipients, recipientLabel: label, activityId: a?.id ?? null, ngoName: a?.ngoName ?? null, type, title: title.trim(), message: message.trim(), urgent: type === 'urgent' }); persist(); const emails = recipients === 'all' ? db.users.filter(u => u.role === 'employee' && u.status === 'approved') : db.users.filter(u => recipients.includes(u.id)); void sendEmail(emails.map(u => u.email), n.title, n.message); res.status(201).json(notification(n, req.user.id)); });
+app.put('/api/notifications/:id/read', auth, (req, res) => { const n = db.notifications.find(x => x.id === req.params.id && (req.user.role === 'admin' || x.recipientIds === 'all' || x.recipientIds.includes(req.user.id))); if (n && !n.readBy.includes(req.user.id)) { n.readBy.push(req.user.id); persist(); } res.json({ ok: true }); });
+app.post('/api/notifications/read-all', auth, (req, res) => { db.notifications.forEach(n => { if ((req.user.role === 'admin' || n.recipientIds === 'all' || n.recipientIds.includes(req.user.id)) && !n.readBy.includes(req.user.id)) n.readBy.push(req.user.id); }); persist(); res.json({ ok: true }); });
+app.get('/api/reminder-settings', auth, (_req, res) => res.json(db.settings));
+app.put('/api/reminder-settings', auth, admin, (req, res) => { if (!Array.isArray(req.body.rules)) fail(400, 'Reminder rules must be an array.'); db.settings = { rules: req.body.rules.map(r => ({ id: String(r.id), label: String(r.label), hoursBefore: Number(r.hoursBefore), enabled: !!r.enabled })), notifyNgos: !!req.body.notifyNgos }; persist(); res.json(db.settings); });
+
+let transporter;
+if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) transporter = nodemailer.createTransport({ host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), secure: process.env.SMTP_SECURE === 'true', auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } });
+async function sendEmail(to, subject, text) { if (!transporter || !to.length) return; try { await transporter.sendMail({ from: process.env.MAIL_FROM || process.env.SMTP_USER, to: [...new Set(to)].join(','), subject, text }); } catch (error) { console.error('Notification email failed:', error.message); } }
+function runReminders() { if (!db) return; const now = Date.now(); for (const activity of db.activities) { const registered = db.registrations.filter(r => r.activityId === activity.id && r.status === 'registered'); for (const rule of db.settings.rules.filter(r => r.enabled)) { const ms = Date.parse(activity.startAt) - now; if (ms <= 0 || ms > rule.hoursBefore * 3600000 || ms <= (rule.hoursBefore - 1) * 3600000) continue; const bucket = Math.ceil(ms / 3600000); const key = `reminder:${activity.id}:${rule.id}:${bucket}`; if (db.sentKeys.includes(key)) continue; db.sentKeys.push(key); for (const userId of new Set(registered.map(r => r.userId))) { const user = db.users.find(u => u.id === userId); const n = addNotification({ recipientIds: [userId], recipientLabel: user?.name ?? '', activityId: activity.id, ngoName: activity.ngoName, type: 'reminder', title: `Reminder: ${activity.title}`, message: `${activity.title} with ${activity.ngoName} starts in ${rule.label}.` }); void sendEmail(user ? [user.email] : [], n.title, n.message); } } } persist(); }
+cron.schedule('* * * * *', runReminders);
+app.use((err, _req, res, _next) => { const status = Number(err.status) || 500; if (status >= 500) console.error(err); res.status(status).json({ message: status === 500 ? 'An unexpected server error occurred.' : err.message }); });
+dbReady = mongoose.connect(MONGODB_URI).then(async () => {
+  const stored = await Database.findOne().lean();
+  db = stored ? {
+    users: stored.users ?? [],
+    approvalHistory: stored.approvalHistory ?? [],
+    activities: stored.activities ?? [],
+    registrations: stored.registrations ?? [],
+    notifications: stored.notifications ?? [],
+    settings: stored.settings ?? { rules: [], notifyNgos: false },
+    sentKeys: stored.sentKeys ?? []
+  } : seedDatabase();
+  if (!stored) await persist();
+});
+dbReady.then(() => {
+  app.listen(PORT, () => console.log(`Service Day API listening on http://localhost:${PORT}`));
+}).catch(error => {
+  console.error('Unable to connect to MongoDB:', error.message);
+  process.exitCode = 1;
+});
