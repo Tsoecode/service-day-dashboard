@@ -167,8 +167,10 @@ dbReady = mongoose.connect(MONGODB_URI).then(async () => {
   if (!stored) await persist();
 });
 dbReady.then(() => {
-  app.listen(PORT, () => console.log(`Service Day API listening on http://localhost:${PORT}`));
+  if (!process.env.VERCEL) app.listen(PORT, () => console.log(`Service Day API listening on http://localhost:${PORT}`));
 }).catch(error => {
   console.error('Unable to connect to MongoDB:', error.message);
   process.exitCode = 1;
 });
+
+export default app;
