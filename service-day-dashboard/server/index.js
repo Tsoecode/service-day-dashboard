@@ -466,12 +466,20 @@ app.get("/api/users", auth, admin, (_req, res) =>
       .map(safeUser),
   ),
 );
-app.get("/api/users/pending", auth, admin, (_req, res) =>
-  res.json(
-    db.users
-      .filter((u) => u.role === "employee" && u.status === "unapproved")
-      .map(safeUser),
-  ),
+app.get(
+  "/api/users/pending",
+  auth,
+  admin,
+  asyncRoute(async (_req, res) => {
+    await writeQueue;
+    const stored = await Database.findOne({}, { users: 1 }).lean();
+    if (!stored) fail(500, "User data is unavailable.");
+    res.json(
+      stored.users
+        .filter((u) => u.role === "employee" && u.status === "unapproved")
+        .map(safeUser),
+    );
+  }),
 );
 app.get("/api/users/approval-history", auth, admin, (_req, res) =>
   res.json((db.approvalHistory ?? []).map(publicHistory)),
