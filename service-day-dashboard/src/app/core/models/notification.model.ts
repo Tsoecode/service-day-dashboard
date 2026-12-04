@@ -2,7 +2,15 @@
  * Describes notification type data used by the application.
  */
 export type NotificationType =
-  | 'registration' | 'update' | 'cancellation' | 'reminder' | 'broadcast' | 'urgent' | 'checkin' | 'approval' | 'rejection';
+  | 'registration'
+  | 'update'
+  | 'cancellation'
+  | 'reminder'
+  | 'broadcast'
+  | 'urgent'
+  | 'checkin'
+  | 'approval'
+  | 'rejection';
 
 /**
  * Describes broadcast target data used by the application.

@@ -9,5 +9,8 @@ export const mockBackendInterceptor: HttpInterceptorFn = (req, next) => {
 };
 
 function isMockApiEnabled(): boolean {
-  return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mockApi') === '1';
+  return (
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('mockApi') === '1'
+  );
 }

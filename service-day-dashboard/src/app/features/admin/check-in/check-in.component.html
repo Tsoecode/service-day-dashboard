@@ -4,9 +4,15 @@
     <section class="card">
       <div class="field picker">
         <label for="act">Activity</label>
-        <select id="act" class="input" (change)="selectedId$.next($any($event.target).value)">
+        <select
+          id="act"
+          class="input"
+          (change)="selectedId$.next($any($event.target).value)"
+        >
           @for (a of vm.activities; track a.id) {
-            <option [value]="a.id" [selected]="a.id === vm.activity?.id">{{ a.title }} — {{ a.ngoName }} ({{ a.startAt | date: 'd MMM' }})</option>
+            <option [value]="a.id" [selected]="a.id === vm.activity?.id">
+              {{ a.title }} — {{ a.ngoName }} ({{ a.startAt | date: "d MMM" }})
+            </option>
           }
         </select>
       </div>
@@ -15,54 +21,117 @@
       <div class="split split--even">
         <section class="card" aria-labelledby="qr">
           <h2 class="card__title" id="qr">Activity QR code</h2>
-          <p class="card__sub">Display or print this at the venue. Employees scan it to check in; arrival time is recorded automatically.</p>
+          <p class="card__sub">
+            Display or print this at the venue. Employees scan it to check in,
+            arrival time is recorded automatically.
+          </p>
           @if (act.qrToken) {
             <div class="qr">
               @if (qr$ | async; as src) {
-                <img [src]="src" width="220" height="220" [alt]="'QR code for ' + act.title" />
+                <img
+                  [src]="src"
+                  width="220"
+                  height="220"
+                  [alt]="'QR code for ' + act.title"
+                />
               } @else {
                 <div class="qr__ph">Rendering…</div>
               }
               <p class="code">{{ act.qrToken }}</p>
               <div class="row">
                 @if (qr$ | async; as src) {
-                  <a class="btn btn--ghost btn--sm" [href]="src" [download]="'qr-' + act.id + '.png'"><app-icon name="download"></app-icon>Download PNG</a>
+                  <a
+                    class="btn btn--ghost btn--sm"
+                    [href]="src"
+                    [download]="'qr-' + act.id + '.png'"
+                    ><app-icon name="download"></app-icon>Download PNG</a
+                  >
                 }
-                <button type="button" class="btn btn--ghost btn--sm" [disabled]="generating" (click)="generate(act, true)"><app-icon name="refresh"></app-icon>Regenerate</button>
+                <button
+                  type="button"
+                  class="btn btn--ghost btn--sm"
+                  [disabled]="generating"
+                  (click)="generate(act, true)"
+                >
+                  <app-icon name="refresh"></app-icon>Regenerate
+                </button>
               </div>
             </div>
           } @else {
             <div class="qr qr--empty">
-              <p class="muted">No QR code has been generated for this activity yet.</p>
-              <button type="button" class="btn btn--primary" [disabled]="generating" (click)="generate(act)"><app-icon name="qr"></app-icon>{{ generating ? 'Generating…' : 'Generate QR code' }}</button>
+              <p class="muted">
+                No QR code has been generated for this activity yet.
+              </p>
+              <button
+                type="button"
+                class="btn btn--primary"
+                [disabled]="generating"
+                (click)="generate(act)"
+              >
+                <app-icon name="qr"></app-icon
+                >{{ generating ? "Generating…" : "Generate QR code" }}
+              </button>
             </div>
           }
         </section>
         <section class="card" aria-labelledby="lv">
           <div class="card__head">
-            <div><h2 class="card__title" id="lv">Live check-ins</h2><p class="card__sub">Refreshes automatically</p></div>
-            <button type="button" class="btn btn--ghost btn--sm" [disabled]="!vm.people.length" (click)="exportCsv(act, vm.people)"><app-icon name="download"></app-icon>Export report (CSV)</button>
+            <div>
+              <h2 class="card__title" id="lv">Live check-ins</h2>
+              <p class="card__sub">Refreshes automatically</p>
+            </div>
+            <button
+              type="button"
+              class="btn btn--ghost btn--sm"
+              [disabled]="!vm.people.length"
+              (click)="exportCsv(act, vm.people)"
+            >
+              <app-icon name="download"></app-icon>Export report (CSV)
+            </button>
           </div>
           <div class="kpis">
-            <div><strong>{{ vm.people.length }}</strong><span>Registered</span></div>
-            <div><strong>{{ vm.checkedInCount }}</strong><span>Checked in</span></div>
-            <div><strong>{{ vm.people.length - vm.checkedInCount }}</strong><span>{{ vm.ended ? 'No-shows' : 'Not yet arrived' }}</span></div>
-            <div><strong>{{ vm.rate }}%</strong><span>Attendance</span></div>
+            <div>
+              <strong>{{ vm.people.length }}</strong
+              ><span>Registered</span>
+            </div>
+            <div>
+              <strong>{{ vm.checkedInCount }}</strong
+              ><span>Checked in</span>
+            </div>
+            <div>
+              <strong>{{ vm.people.length - vm.checkedInCount }}</strong
+              ><span>{{ vm.ended ? "No-shows" : "Not yet arrived" }}</span>
+            </div>
+            <div>
+              <strong>{{ vm.rate }}%</strong><span>Attendance</span>
+            </div>
           </div>
           <div class="table-wrap">
             @if (vm.people.length) {
               <table class="table stackable">
-                <thead><tr><th>Employee</th><th>Department</th><th>Arrival time</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>Employee</th>
+                    <th>Department</th>
+                    <th>Arrival time</th>
+                  </tr>
+                </thead>
                 <tbody>
                   @for (p of vm.people; track p.id) {
                     <tr>
                       <td data-label="Employee">{{ p.userName }}</td>
                       <td data-label="Department">{{ p.department }}</td>
-                      <td data-label="Arrival time">@if (p.checkedInAt) {
-                        <span class="chip chip--ok">{{ p.checkedInAt | date: 'h:mm:ss a' }}</span>
-                      } @else {
-                        <span class="muted">{{ vm.ended ? 'Absent' : 'Waiting' }}</span>
-                      }</td>
+                      <td data-label="Arrival time">
+                        @if (p.checkedInAt) {
+                          <span class="chip chip--ok">{{
+                            p.checkedInAt | date: "h:mm:ss a"
+                          }}</span>
+                        } @else {
+                          <span class="muted">{{
+                            vm.ended ? "Absent" : "Waiting"
+                          }}</span>
+                        }
+                      </td>
                     </tr>
                   }
                 </tbody>
@@ -75,18 +144,43 @@
       </div>
     }
     <section class="card" aria-labelledby="rp">
-      <div class="card__head"><div><h2 class="card__title" id="rp">Service Day report</h2><p class="card__sub">Attendance across all activities — evaluate success and spot trends</p></div></div>
+      <div class="card__head">
+        <div>
+          <h2 class="card__title" id="rp">Service Day report</h2>
+          <p class="card__sub">
+            Attendance across all activities — evaluate success and spot trends
+          </p>
+        </div>
+      </div>
       <div class="table-wrap">
         <table class="table stackable">
-          <thead><tr><th>Activity</th><th class="num">Registered</th><th class="num">Checked in</th><th class="num">No-show / pending</th><th class="num">Attendance</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Activity</th>
+              <th class="num">Registered</th>
+              <th class="num">Checked in</th>
+              <th class="num">No-show / pending</th>
+              <th class="num">Attendance</th>
+            </tr>
+          </thead>
           <tbody>
             @for (s of vm.summary; track s.activity.id) {
               <tr>
-                <td data-label="Activity"><span class="title">{{ s.activity.title }}</span><span class="sub">{{ s.activity.ngoName }} · {{ s.activity.startAt | date: 'd MMM y' }}</span></td>
+                <td data-label="Activity">
+                  <span class="title">{{ s.activity.title }}</span
+                  ><span class="sub"
+                    >{{ s.activity.ngoName }} ·
+                    {{ s.activity.startAt | date: "d MMM y" }}</span
+                  >
+                </td>
                 <td data-label="Registered" class="num">{{ s.registered }}</td>
                 <td data-label="Checked in" class="num">{{ s.attended }}</td>
-                <td data-label="No-show / pending" class="num">{{ s.noShow }}</td>
-                <td data-label="Attendance" class="num"><strong>{{ s.rate }}%</strong></td>
+                <td data-label="No-show / pending" class="num">
+                  {{ s.noShow }}
+                </td>
+                <td data-label="Attendance" class="num">
+                  <strong>{{ s.rate }}%</strong>
+                </td>
               </tr>
             }
           </tbody>

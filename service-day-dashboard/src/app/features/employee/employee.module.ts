@@ -12,20 +12,47 @@ import { approvedEmployeeGuard } from '../../core/guards/auth.guards';
 
 const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
-  { path: 'dashboard', canActivate: [approvedEmployeeGuard], component: EmployeeDashboardComponent, data: { title: 'Dashboard', search: true } },
-  { path: 'opportunities', component: OpportunitiesComponent, data: { title: 'Service Day Opportunities', search: true } },
-  { path: 'my-registrations', canActivate: [approvedEmployeeGuard], component: MyRegistrationsComponent, data: { title: 'My Registrations' } },
-  { path: 'check-in', canActivate: [approvedEmployeeGuard], component: CheckInComponent, data: { title: 'QR Check-in' } },
-  { path: 'notifications', component: EmployeeNotificationsComponent, data: { title: 'Notifications' } }
+  {
+    path: 'dashboard',
+    canActivate: [approvedEmployeeGuard],
+    component: EmployeeDashboardComponent,
+    data: { title: 'Dashboard', search: true },
+  },
+  {
+    path: 'opportunities',
+    component: OpportunitiesComponent,
+    data: { title: 'Service Day Opportunities', search: true },
+  },
+  {
+    path: 'my-registrations',
+    canActivate: [approvedEmployeeGuard],
+    component: MyRegistrationsComponent,
+    data: { title: 'My Registrations' },
+  },
+  {
+    path: 'check-in',
+    canActivate: [approvedEmployeeGuard],
+    component: CheckInComponent,
+    data: { title: 'QR Check-in' },
+  },
+  {
+    path: 'notifications',
+    component: EmployeeNotificationsComponent,
+    data: { title: 'Notifications' },
+  },
 ];
 
 /** Feature module (lazy-loaded) for every employee-facing page. */
 @NgModule({
   declarations: [
-    EmployeeDashboardComponent, OpportunitiesComponent, MyRegistrationsComponent, CheckInComponent,
-    EmployeeNotificationsComponent, ActivityDetailModalComponent
+    EmployeeDashboardComponent,
+    OpportunitiesComponent,
+    MyRegistrationsComponent,
+    CheckInComponent,
+    EmployeeNotificationsComponent,
+    ActivityDetailModalComponent,
   ],
   imports: [SharedModule, RouterModule.forChild(routes)],
-  providers: [RegistrationFlow]
+  providers: [RegistrationFlow],
 })
 export class EmployeeModule {}

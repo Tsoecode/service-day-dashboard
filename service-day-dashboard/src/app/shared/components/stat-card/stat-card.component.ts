@@ -8,7 +8,7 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
   selector: 'app-stat-card',
   templateUrl: './stat-card.component.html',
   styleUrl: './stat-card.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StatCardComponent {
   @Input({ required: true }) label = '';

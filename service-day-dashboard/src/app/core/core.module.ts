@@ -1,11 +1,25 @@
 import { NgModule, Optional, SkipSelf } from '@angular/core';
-import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
+import {
+  provideHttpClient,
+  withInterceptors,
+  withXhr,
+} from '@angular/common/http';
 import { mockBackendInterceptor } from './mock/mock-backend.interceptor';
 import { MockBackendService } from './mock/mock-backend.service';
 import {
-  ActivityService, AuthService, CheckInService, ClockService, DemoService, NotificationService,
-  RegistrationService, SearchService, SyncService, ToastService, UserService,
-  authErrorInterceptor, sessionInterceptor
+  ActivityService,
+  AuthService,
+  CheckInService,
+  ClockService,
+  DemoService,
+  NotificationService,
+  RegistrationService,
+  SearchService,
+  SyncService,
+  ToastService,
+  UserService,
+  authErrorInterceptor,
+  sessionInterceptor,
 } from './services';
 
 /**
@@ -14,17 +28,36 @@ import {
  */
 @NgModule({
   providers: [
-    provideHttpClient(withXhr(), withInterceptors([authErrorInterceptor, sessionInterceptor, mockBackendInterceptor])),
+    provideHttpClient(
+      withXhr(),
+      withInterceptors([
+        authErrorInterceptor,
+        sessionInterceptor,
+        mockBackendInterceptor,
+      ]),
+    ),
     MockBackendService,
-    AuthService, SyncService, ClockService, SearchService, ToastService,
-    ActivityService, RegistrationService, NotificationService, CheckInService, DemoService, UserService
-  ]
+    AuthService,
+    SyncService,
+    ClockService,
+    SearchService,
+    ToastService,
+    ActivityService,
+    RegistrationService,
+    NotificationService,
+    CheckInService,
+    DemoService,
+    UserService,
+  ],
 })
 export class CoreModule {
-/**
- * Configures the application-wide services, interceptors, and guards.
- */
-    constructor(@Optional() @SkipSelf() parent?: CoreModule) {
-    if (parent) throw new Error('CoreModule is already loaded. Import it in AppModule only.');
+  /**
+   * Configures the application-wide services, interceptors, and guards.
+   */
+  constructor(@Optional() @SkipSelf() parent?: CoreModule) {
+    if (parent)
+      throw new Error(
+        'CoreModule is already loaded. Import it in AppModule only.',
+      );
   }
 }

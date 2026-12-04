@@ -11,20 +11,49 @@ import { UserApprovalsComponent } from './user-approvals/user-approvals.componen
 
 const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
-  { path: 'dashboard', component: AdminDashboardComponent, data: { title: 'Dashboard', search: true } },
-  { path: 'ngos', component: ManageNgosComponent, data: { title: 'Manage NGOs', search: true } },
-  { path: 'user-approvals', component: UserApprovalsComponent, data: { title: 'User Approvals' } },
-  { path: 'participation', component: ParticipationComponent, data: { title: 'Participation & Slot Utilisation', search: true } },
-  { path: 'notifications', component: AdminNotificationsComponent, data: { title: 'Notifications & Reminders' } },
-  { path: 'check-in', component: AdminCheckInComponent, data: { title: 'Check-in & Reports' } }
+  {
+    path: 'dashboard',
+    component: AdminDashboardComponent,
+    data: { title: 'Dashboard', search: true },
+  },
+  {
+    path: 'ngos',
+    component: ManageNgosComponent,
+    data: { title: 'Manage NGOs', search: true },
+  },
+  {
+    path: 'user-approvals',
+    component: UserApprovalsComponent,
+    data: { title: 'User Approvals' },
+  },
+  {
+    path: 'participation',
+    component: ParticipationComponent,
+    data: { title: 'Participation & Slot Utilisation', search: true },
+  },
+  {
+    path: 'notifications',
+    component: AdminNotificationsComponent,
+    data: { title: 'Notifications & Reminders' },
+  },
+  {
+    path: 'check-in',
+    component: AdminCheckInComponent,
+    data: { title: 'Check-in & Reports' },
+  },
 ];
 
 /** Feature module (lazy-loaded) for every administrator page. */
 @NgModule({
   declarations: [
-    AdminDashboardComponent, ManageNgosComponent, ParticipationComponent, AdminNotificationsComponent,
-    AdminCheckInComponent, BroadcastFormComponent, UserApprovalsComponent
+    AdminDashboardComponent,
+    ManageNgosComponent,
+    ParticipationComponent,
+    AdminNotificationsComponent,
+    AdminCheckInComponent,
+    BroadcastFormComponent,
+    UserApprovalsComponent,
   ],
-  imports: [SharedModule, RouterModule.forChild(routes)]
+  imports: [SharedModule, RouterModule.forChild(routes)],
 })
 export class AdminModule {}

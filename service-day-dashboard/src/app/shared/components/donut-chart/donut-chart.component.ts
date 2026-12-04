@@ -8,7 +8,7 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
   selector: 'app-donut-chart',
   templateUrl: './donut-chart.component.html',
   styleUrl: './donut-chart.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DonutChartComponent {
   @Input() percent = 0;
@@ -18,5 +18,9 @@ export class DonutChartComponent {
   /**
    * Converts the percentage into a circular chart stroke length.
    */
-  get dash(): number { return (Math.min(100, Math.max(0, this.percent)) / 100) * this.circumference; }
+  get dash(): number {
+    return (
+      (Math.min(100, Math.max(0, this.percent)) / 100) * this.circumference
+    );
+  }
 }

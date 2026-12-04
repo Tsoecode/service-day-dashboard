@@ -2,32 +2,85 @@
 @if (vm$ | async; as vm) {
   <section class="card" aria-labelledby="mn">
     <div class="card__head">
-      <div><h2 class="card__title" id="mn">Registered NGOs &amp; activities</h2><p class="card__sub">Add, update or remove NGO availability. Changes apply to employees immediately.</p></div>
-      <button type="button" class="btn btn--primary" (click)="openCreate()"><app-icon name="plus"></app-icon>Add NGO activity</button>
+      <div>
+        <h2 class="card__title" id="mn">Registered NGOs &amp; activities</h2>
+        <p class="card__sub">
+          Add, update or remove NGO availability. Changes apply to employees
+          immediately.
+        </p>
+      </div>
+      <button type="button" class="btn btn--primary" (click)="openCreate()">
+        <app-icon name="plus"></app-icon>Add NGO activity
+      </button>
     </div>
     <div class="table-wrap">
       <table class="table stackable">
-        <thead><tr><th>NGO / Activity</th><th>Schedule</th><th>Location</th><th>Slots</th><th>Cut-off</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <thead>
+          <tr>
+            <th>NGO / Activity</th>
+            <th>Schedule</th>
+            <th>Location</th>
+            <th>Slots</th>
+            <th>Cut-off</th>
+            <th>Status</th>
+            <th><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
         <tbody>
           @for (a of vm.rows; track trackById($index, a)) {
             <tr>
               <td data-label="NGO / Activity">
                 <div class="activity-cell">
                   @if (a.imageUrl) {
-                    <img class="activity-thumb" [src]="a.imageUrl" [alt]="a.title" />
+                    <img
+                      class="activity-thumb"
+                      [src]="a.imageUrl"
+                      [alt]="a.title"
+                    />
                   }
-                  <span><span class="title">{{ a.ngoName }}</span><span class="sub">{{ a.title }} · {{ a.serviceType }}</span></span>
+                  <span
+                    ><span class="title">{{ a.ngoName }}</span
+                    ><span class="sub"
+                      >{{ a.title }} · {{ a.serviceType }}</span
+                    ></span
+                  >
                 </div>
               </td>
-              <td data-label="Schedule">{{ a.startAt | date: 'd MMM y' }}<br /><span class="sub">{{ a.startAt | date: 'h:mm a' }} – {{ a.endAt | date: 'h:mm a' }}</span></td>
+              <td data-label="Schedule">
+                {{ a.startAt | date: "d MMM y" }}<br /><span class="sub"
+                  >{{ a.startAt | date: "h:mm a" }} –
+                  {{ a.endAt | date: "h:mm a" }}</span
+                >
+              </td>
               <td data-label="Location">{{ a.location }}</td>
-              <td data-label="Slots"><strong>{{ a.registeredCount }}</strong> / {{ a.maxParticipants }}</td>
-              <td data-label="Cut-off">{{ a.cutoffAt | date: 'd MMM, h:mm a' }}</td>
-              <td data-label="Status"><app-status-badge [status]="getStatus(a, vm.now)"></app-status-badge></td>
+              <td data-label="Slots">
+                <strong>{{ a.registeredCount }}</strong> /
+                {{ a.maxParticipants }}
+              </td>
+              <td data-label="Cut-off">
+                {{ a.cutoffAt | date: "d MMM, h:mm a" }}
+              </td>
+              <td data-label="Status">
+                <app-status-badge
+                  [status]="getStatus(a, vm.now)"
+                ></app-status-badge>
+              </td>
               <td class="actions-cell">
                 <div class="actions">
-                  <button type="button" class="btn btn--ghost btn--sm" (click)="openEdit(a)"><app-icon name="edit"></app-icon>Edit</button>
-                  <button type="button" class="btn btn--danger btn--sm" (click)="deleting = a"><app-icon name="trash"></app-icon>Remove</button>
+                  <button
+                    type="button"
+                    class="btn btn--ghost btn--sm"
+                    (click)="openEdit(a)"
+                  >
+                    <app-icon name="edit"></app-icon>Edit
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn--danger btn--sm"
+                    (click)="deleting = a"
+                  >
+                    <app-icon name="trash"></app-icon>Remove
+                  </button>
                 </div>
               </td>
             </tr>
@@ -44,82 +97,159 @@
 }
 
 @if (formOpen) {
-  <app-modal [title]="editing ? 'Edit NGO activity' : 'Add NGO activity'" [width]="720" (closed)="formOpen = false">
+  <app-modal
+    [title]="editing ? 'Edit NGO activity' : 'Add NGO activity'"
+    [width]="720"
+    (closed)="formOpen = false"
+  >
     <form [formGroup]="form" (ngSubmit)="save()" novalidate>
       <div class="form-grid">
         <div class="field">
           <label for="ngoName">NGO name</label>
-          <input id="ngoName" class="input" formControlName="ngoName" [class.invalid]="invalid('ngoName')" />
-          @if (invalid('ngoName')) {
+          <input
+            id="ngoName"
+            class="input"
+            formControlName="ngoName"
+            [class.invalid]="invalid('ngoName')"
+          />
+          @if (invalid("ngoName")) {
             <p class="error">NGO name is required (max 80 characters).</p>
           }
         </div>
         <div class="field">
           <label for="title">Activity title</label>
-          <input id="title" class="input" formControlName="title" [class.invalid]="invalid('title')" />
-          @if (invalid('title')) {
-            <p class="error">Activity title is required (max 100 characters).</p>
+          <input
+            id="title"
+            class="input"
+            formControlName="title"
+            [class.invalid]="invalid('title')"
+          />
+          @if (invalid("title")) {
+            <p class="error">
+              Activity title is required (max 100 characters).
+            </p>
           }
         </div>
         <div class="field">
           <label for="serviceType">Service type</label>
-          <select id="serviceType" class="input" formControlName="serviceType" [class.invalid]="invalid('serviceType')">
+          <select
+            id="serviceType"
+            class="input"
+            formControlName="serviceType"
+            [class.invalid]="invalid('serviceType')"
+          >
             <option value="" disabled>Select a type</option>
             @for (t of types; track t) {
               <option [value]="t">{{ t }}</option>
             }
           </select>
-          @if (invalid('serviceType')) {
+          @if (invalid("serviceType")) {
             <p class="error">Select a service type.</p>
           }
         </div>
         <div class="field">
           <label for="maxParticipants">Maximum employees</label>
-          <input id="maxParticipants" type="number" min="1" class="input" formControlName="maxParticipants" [class.invalid]="invalid('maxParticipants')" />
-          @if (invalid('maxParticipants')) {
+          <input
+            id="maxParticipants"
+            type="number"
+            min="1"
+            class="input"
+            formControlName="maxParticipants"
+            [class.invalid]="invalid('maxParticipants')"
+          />
+          @if (invalid("maxParticipants")) {
             <p class="error">Enter a number between 1 and 1000.</p>
           }
         </div>
         <div class="field span-2">
-          <label for="activityImage">Activity image <span class="sub">(optional, max 1 MB)</span></label>
-          <input id="activityImage" class="input" type="file" accept="image/*" (change)="onImageSelected($event)" />
+          <label for="activityImage"
+            >Activity image <span class="sub">(optional, max 1 MB)</span></label
+          >
+          <input
+            id="activityImage"
+            class="input"
+            type="file"
+            accept="image/*"
+            (change)="onImageSelected($event)"
+          />
           @if (form.controls.imageUrl.value; as imageUrl) {
             <div class="image-preview">
               <img [src]="imageUrl" alt="Activity preview" />
-              <button type="button" class="btn btn--ghost btn--sm" (click)="removeImage()">Remove image</button>
+              <button
+                type="button"
+                class="btn btn--ghost btn--sm"
+                (click)="removeImage()"
+              >
+                Remove image
+              </button>
             </div>
           }
-          <p class="sub">Images automatically fit the activity card whether they are portrait or landscape.</p>
+          <p class="sub">
+            Images automatically fit the activity card whether they are portrait
+            or landscape.
+          </p>
         </div>
         <div class="field span-2">
           <label for="location">Location</label>
-          <input id="location" class="input" formControlName="location" [class.invalid]="invalid('location')" />
-          @if (invalid('location')) {
+          <input
+            id="location"
+            class="input"
+            formControlName="location"
+            [class.invalid]="invalid('location')"
+          />
+          @if (invalid("location")) {
             <p class="error">Location is required.</p>
           }
         </div>
         <div class="field span-2">
           <label for="description">Description</label>
-          <textarea id="description" class="input" formControlName="description" [class.invalid]="invalid('description')"></textarea>
-          @if (invalid('description')) {
+          <textarea
+            id="description"
+            class="input"
+            formControlName="description"
+            [class.invalid]="invalid('description')"
+          ></textarea>
+          @if (invalid("description")) {
             <p class="error">Description is required (max 500 characters).</p>
           }
         </div>
         <div class="field">
           <label for="startAt">Start date &amp; time</label>
-          <input id="startAt" type="datetime-local" class="input" formControlName="startAt" [class.invalid]="invalid('startAt')" />
+          <input
+            id="startAt"
+            type="datetime-local"
+            class="input"
+            formControlName="startAt"
+            [class.invalid]="invalid('startAt')"
+          />
         </div>
         <div class="field">
           <label for="endAt">End date &amp; time</label>
-          <input id="endAt" type="datetime-local" class="input" formControlName="endAt" [class.invalid]="invalid('endAt') || (form.errors?.['endBeforeStart'])" />
+          <input
+            id="endAt"
+            type="datetime-local"
+            class="input"
+            formControlName="endAt"
+            [class.invalid]="
+              invalid('endAt') || form.errors?.['endBeforeStart']
+            "
+          />
         </div>
         <div class="field span-2">
           <label for="cutoffAt">Registration cut-off (date &amp; time)</label>
-          <input id="cutoffAt" type="datetime-local" class="input" formControlName="cutoffAt" [class.invalid]="invalid('cutoffAt') || (form.errors?.['cutoffAfterStart'])" />
-          @if (form.errors?.['endBeforeStart'] && form.touched) {
+          <input
+            id="cutoffAt"
+            type="datetime-local"
+            class="input"
+            formControlName="cutoffAt"
+            [class.invalid]="
+              invalid('cutoffAt') || form.errors?.['cutoffAfterStart']
+            "
+          />
+          @if (form.errors?.["endBeforeStart"] && form.touched) {
             <p class="error">End time must be after the start time.</p>
           }
-          @if (form.errors?.['cutoffAfterStart'] && form.touched) {
+          @if (form.errors?.["cutoffAfterStart"] && form.touched) {
             <p class="error">Cut-off must be before the activity starts.</p>
           }
         </div>
@@ -128,24 +258,46 @@
         <p class="alert" role="alert">{{ serverError }}</p>
       }
       <div class="form-actions">
-        <button type="button" class="btn btn--ghost" (click)="formOpen = false">Cancel</button>
-        <button type="submit" class="btn btn--primary" [disabled]="saving">{{ saving ? 'Saving…' : editing ? 'Save changes' : 'Add activity' }}</button>
+        <button type="button" class="btn btn--ghost" (click)="formOpen = false">
+          Cancel
+        </button>
+        <button type="submit" class="btn btn--primary" [disabled]="saving">
+          {{ saving ? "Saving…" : editing ? "Save changes" : "Add activity" }}
+        </button>
       </div>
     </form>
   </app-modal>
 }
 
 @if (deleting) {
-  <app-modal title="Remove NGO activity?" [width]="460" (closed)="deleting = null">
-    <p>Remove <strong>{{ deleting.title }}</strong> ({{ deleting.ngoName }})?</p>
+  <app-modal
+    title="Remove NGO activity?"
+    [width]="460"
+    (closed)="deleting = null"
+  >
+    <p>
+      Remove <strong>{{ deleting.title }}</strong> ({{ deleting.ngoName }})?
+    </p>
     @if (deleting.registeredCount) {
       <p class="alert alert--info">
-        {{ deleting.registeredCount }} registered employee{{ deleting.registeredCount > 1 ? 's' : '' }} will be unregistered and notified automatically.
+        {{ deleting.registeredCount }} registered employee{{
+          deleting.registeredCount > 1 ? "s" : ""
+        }}
+        will be unregistered and notified automatically.
       </p>
     }
     <div class="form-actions">
-      <button type="button" class="btn btn--ghost" (click)="deleting = null">Keep</button>
-      <button type="button" class="btn btn--primary" [disabled]="saving" (click)="confirmDelete()">{{ saving ? 'Removing…' : 'Yes, remove' }}</button>
+      <button type="button" class="btn btn--ghost" (click)="deleting = null">
+        Keep
+      </button>
+      <button
+        type="button"
+        class="btn btn--primary"
+        [disabled]="saving"
+        (click)="confirmDelete()"
+      >
+        {{ saving ? "Removing…" : "Yes, remove" }}
+      </button>
     </div>
   </app-modal>
 }

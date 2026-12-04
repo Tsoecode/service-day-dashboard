@@ -2,9 +2,20 @@
 <div class="toasts" aria-live="polite">
   @for (t of toasts.toasts$ | async; track t) {
     <div class="toast" [attr.data-type]="t.type" role="status">
-      <app-icon [name]="t.type === 'error' ? 'alert' : t.type === 'success' ? 'check' : 'bell'"></app-icon>
+      <app-icon
+        [name]="
+          t.type === 'error' ? 'alert' : t.type === 'success' ? 'check' : 'bell'
+        "
+      ></app-icon>
       <span>{{ t.text }}</span>
-      <button type="button" class="icon-btn" aria-label="Dismiss" (click)="toasts.dismiss(t.id)"><app-icon name="x"></app-icon></button>
+      <button
+        type="button"
+        class="icon-btn"
+        aria-label="Dismiss"
+        (click)="toasts.dismiss(t.id)"
+      >
+        <app-icon name="x"></app-icon>
+      </button>
     </div>
   }
 </div>

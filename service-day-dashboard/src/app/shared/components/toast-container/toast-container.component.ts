@@ -9,11 +9,11 @@ import { ToastService } from '../../../core/services';
   selector: 'app-toast-container',
   templateUrl: './toast-container.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  styleUrl: './toast-container.component.scss'
+  styleUrl: './toast-container.component.scss',
 })
 export class ToastContainerComponent {
-/**
- * Creates this class and sets up its dependencies.
- */
-    constructor(public toasts: ToastService) {}
+  /**
+   * Creates this class and sets up its dependencies.
+   */
+  constructor(public toasts: ToastService) {}
 }

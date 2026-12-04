@@ -11,6 +11,6 @@ import { LayoutModule } from './layout/layout.module';
 @NgModule({
   declarations: [AppComponent],
   imports: [BrowserModule, CoreModule, LayoutModule, AppRoutingModule],
-  bootstrap: [AppComponent]
+  bootstrap: [AppComponent],
 })
 export class AppModule {}

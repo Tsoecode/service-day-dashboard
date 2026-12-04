@@ -4,7 +4,11 @@
     <div class="card filters">
       <div class="field">
         <label for="type">Service type</label>
-        <select id="type" class="input" (change)="type$.next($any($event.target).value)">
+        <select
+          id="type"
+          class="input"
+          (change)="type$.next($any($event.target).value)"
+        >
           <option value="">All types</option>
           @for (t of types; track t) {
             <option [value]="t">{{ t }}</option>
@@ -13,18 +17,33 @@
       </div>
       <div class="field">
         <label for="avail">Availability</label>
-        <select id="avail" class="input" (change)="availability$.next($any($event.target).value)">
+        <select
+          id="avail"
+          class="input"
+          (change)="availability$.next($any($event.target).value)"
+        >
           <option value="open">Open for registration</option>
           <option value="all">Show closed &amp; full too</option>
         </select>
       </div>
-      <p class="muted count">{{ vm.list.length }} activit{{ vm.list.length === 1 ? 'y' : 'ies' }}</p>
+      <p class="muted count">
+        {{ vm.list.length }} activit{{ vm.list.length === 1 ? "y" : "ies" }}
+      </p>
     </div>
     @if (vm.list.length) {
       <div class="cards">
         @for (a of vm.list; track trackById($index, a)) {
           <div class="card">
-            <app-activity-card [activity]="a" [now]="vm.now" [readOnly]="readOnly" [pendingApproval]="pendingApproval" [registered]="vm.registeredIds.has(a.id)" (register)="onRegister(a)" (blockedRegister)="showApprovalModal = true" (details)="selected = $event"></app-activity-card>
+            <app-activity-card
+              [activity]="a"
+              [now]="vm.now"
+              [readOnly]="readOnly"
+              [pendingApproval]="pendingApproval"
+              [registered]="vm.registeredIds.has(a.id)"
+              (register)="onRegister(a)"
+              (blockedRegister)="showApprovalModal = true"
+              (details)="selected = $event"
+            ></app-activity-card>
           </div>
         }
       </div>
@@ -33,21 +52,50 @@
     }
   </section>
   @if (selected) {
-    <app-activity-detail-modal [activity]="selected" [now]="vm.now" [busy]="busy" [readOnly]="readOnly" [pendingApproval]="pendingApproval"
-    [registered]="vm.registeredIds.has(selected.id)" (confirm)="confirm($event)" (blockedRegister)="selected = null; showApprovalModal = true" (closed)="selected = null"></app-activity-detail-modal>
+    <app-activity-detail-modal
+      [activity]="selected"
+      [now]="vm.now"
+      [busy]="busy"
+      [readOnly]="readOnly"
+      [pendingApproval]="pendingApproval"
+      [registered]="vm.registeredIds.has(selected.id)"
+      (confirm)="confirm($event)"
+      (blockedRegister)="selected = null; showApprovalModal = true"
+      (closed)="selected = null"
+    ></app-activity-detail-modal>
   }
   @if (showApprovalModal) {
-    <app-modal title="Account in Approval Process" [width]="480" (closed)="showApprovalModal = false">
-      <p class="alert alert--info">Your account is still in the approval process.</p>
-      <p style="margin-top: 14px; line-height: 1.5; color: var(--text);">
-        Your registration is currently pending review by an administrator. While your account is awaiting authorization, registering or applying for CSR activities is not permitted.
+    <app-modal
+      title="Account in Approval Process"
+      [width]="480"
+      (closed)="showApprovalModal = false"
+    >
+      <p class="alert alert--info">
+        Your account is still in the approval process.
       </p>
-      <p style="margin-top: 10px; font-size: 13px; color: var(--muted);">
-        You can track your approval status or view messages sent by the administrator in your notifications.
+      <p style="margin-top: 14px; line-height: 1.5; color: var(--text)">
+        Your registration is currently pending review by an administrator. While
+        your account is awaiting authorization, registering or applying for CSR
+        activities is not permitted.
+      </p>
+      <p style="margin-top: 10px; font-size: 13px; color: var(--muted)">
+        You can track your approval status or view messages sent by the
+        administrator in your notifications.
       </p>
       <div class="form-actions">
-        <a class="btn btn--ghost" routerLink="/employee/notifications" (click)="showApprovalModal = false">Check Notifications</a>
-        <button type="button" class="btn btn--primary" (click)="showApprovalModal = false">Understood</button>
+        <a
+          class="btn btn--ghost"
+          routerLink="/employee/notifications"
+          (click)="showApprovalModal = false"
+          >Check Notifications</a
+        >
+        <button
+          type="button"
+          class="btn btn--primary"
+          (click)="showApprovalModal = false"
+        >
+          Understood
+        </button>
       </div>
     </app-modal>
   }

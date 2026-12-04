@@ -1,31 +1,71 @@
 <!-- Shows activity details and the available registration action. -->
 <app-modal [title]="activity.title" (closed)="closed.emit()">
-  <p class="ngo">{{ activity.ngoName }} · <app-status-badge [status]="status"></app-status-badge></p>
+  <p class="ngo">
+    {{ activity.ngoName }} ·
+    <app-status-badge [status]="status"></app-status-badge>
+  </p>
   @if (activity.imageUrl) {
-    <img class="activity-image" [src]="activity.imageUrl" [alt]="activity.title" />
+    <img
+      class="activity-image"
+      [src]="activity.imageUrl"
+      [alt]="activity.title"
+    />
   }
   <p class="desc">{{ activity.description }}</p>
   <dl class="facts">
-    <div><dt>Service type</dt><dd>{{ activity.serviceType }}</dd></div>
-    <div><dt>Schedule</dt><dd>{{ activity.startAt | date: 'EEE, d MMM y' }}<br />{{ activity.startAt | date: 'h:mm a' }} – {{ activity.endAt | date: 'h:mm a' }}</dd></div>
-    <div><dt>Location</dt><dd>{{ activity.location }}</dd></div>
-    <div><dt>Registration cut-off</dt><dd>{{ activity.cutoffAt | date: 'd MMM y, h:mm a' }}<br /><small>{{ cutoffText }}</small></dd></div>
-    <div><dt>Slots</dt><dd><strong>{{ left }}</strong> available of {{ activity.maxParticipants }}</dd></div>
+    <div>
+      <dt>Service type</dt>
+      <dd>{{ activity.serviceType }}</dd>
+    </div>
+    <div>
+      <dt>Schedule</dt>
+      <dd>
+        {{ activity.startAt | date: "EEE, d MMM y" }}<br />{{
+          activity.startAt | date: "h:mm a"
+        }}
+        – {{ activity.endAt | date: "h:mm a" }}
+      </dd>
+    </div>
+    <div>
+      <dt>Location</dt>
+      <dd>{{ activity.location }}</dd>
+    </div>
+    <div>
+      <dt>Registration cut-off</dt>
+      <dd>
+        {{ activity.cutoffAt | date: "d MMM y, h:mm a" }}<br /><small>{{
+          cutoffText
+        }}</small>
+      </dd>
+    </div>
+    <div>
+      <dt>Slots</dt>
+      <dd>
+        <strong>{{ left }}</strong> available of {{ activity.maxParticipants }}
+      </dd>
+    </div>
   </dl>
   @if (registered) {
     <p class="alert alert--ok">You are registered for this activity.</p>
   }
-  @if (!registered && status === 'closed') {
+  @if (!registered && status === "closed") {
     <p class="alert alert--info">Registration closed at the cut-off time.</p>
   }
-  @if (!registered && status === 'full') {
+  @if (!registered && status === "full") {
     <p class="alert">This activity is full.</p>
   }
   <div class="form-actions">
-    <button type="button" class="btn btn--ghost" (click)="closed.emit()">Close</button>
+    <button type="button" class="btn btn--ghost" (click)="closed.emit()">
+      Close
+    </button>
     @if (canRegister || pendingApproval) {
-      <button type="button" class="btn btn--primary" [disabled]="busy" (click)="onRegisterClick()">
-        {{ busy ? 'Registering…' : 'Confirm registration' }}
+      <button
+        type="button"
+        class="btn btn--primary"
+        [disabled]="busy"
+        (click)="onRegisterClick()"
+      >
+        {{ busy ? "Registering…" : "Confirm registration" }}
       </button>
     }
   </div>

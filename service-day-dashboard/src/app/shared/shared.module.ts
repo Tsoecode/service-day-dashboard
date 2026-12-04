@@ -13,14 +13,27 @@ import { ToastContainerComponent } from './components/toast-container/toast-cont
 import { TimeUntilPipe } from './pipes/time-until.pipe';
 
 const SHARED = [
-  IconComponent, StatCardComponent, ModalComponent, ToastContainerComponent, DonutChartComponent,
-  BarChartComponent, StatusBadgeComponent, ActivityCardComponent, TimeUntilPipe
+  IconComponent,
+  StatCardComponent,
+  ModalComponent,
+  ToastContainerComponent,
+  DonutChartComponent,
+  BarChartComponent,
+  StatusBadgeComponent,
+  ActivityCardComponent,
+  TimeUntilPipe,
 ];
 
 /** Reusable presentational building blocks shared by every feature module. */
 @NgModule({
   declarations: SHARED,
   imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterModule],
-  exports: [CommonModule, FormsModule, ReactiveFormsModule, RouterModule, ...SHARED]
+  exports: [
+    CommonModule,
+    FormsModule,
+    ReactiveFormsModule,
+    RouterModule,
+    ...SHARED,
+  ],
 })
 export class SharedModule {}

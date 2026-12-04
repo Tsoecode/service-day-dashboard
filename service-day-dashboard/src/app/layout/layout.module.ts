@@ -8,6 +8,6 @@ import { ShellComponent } from './shell/shell.component';
 @NgModule({
   declarations: [ShellComponent],
   imports: [SharedModule],
-  exports: [ShellComponent]
+  exports: [ShellComponent],
 })
 export class LayoutModule {}

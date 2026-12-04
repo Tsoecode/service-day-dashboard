@@ -1,5 +1,16 @@
-import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
-import { Activity, getStatus, slotsLeft, timeUntil } from '../../../core/models';
+import {
+  Component,
+  EventEmitter,
+  Input,
+  Output,
+  ChangeDetectionStrategy,
+} from '@angular/core';
+import {
+  Activity,
+  getStatus,
+  slotsLeft,
+  timeUntil,
+} from '../../../core/models';
 
 /**
  * Shows activity details and reports registration actions to its parent.
@@ -9,7 +20,7 @@ import { Activity, getStatus, slotsLeft, timeUntil } from '../../../core/models'
   selector: 'app-activity-detail-modal',
   templateUrl: './activity-detail-modal.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  styleUrl: './activity-detail-modal.component.scss'
+  styleUrl: './activity-detail-modal.component.scss',
 })
 export class ActivityDetailModalComponent {
   @Input({ required: true }) activity!: Activity;
@@ -25,24 +36,32 @@ export class ActivityDetailModalComponent {
   /**
    * Returns the current activity status for display.
    */
-  get status() { return getStatus(this.activity, this.now); }
+  get status() {
+    return getStatus(this.activity, this.now);
+  }
   /**
    * Returns the number of participant places still available.
    */
-  get left() { return slotsLeft(this.activity); }
+  get left() {
+    return slotsLeft(this.activity);
+  }
   /**
    * Formats the activity registration deadline as a time remaining.
    */
-  get cutoffText() { return timeUntil(this.activity.cutoffAt, this.now); }
+  get cutoffText() {
+    return timeUntil(this.activity.cutoffAt, this.now);
+  }
   /**
    * Reports whether registration is available for this activity.
    */
-  get canRegister() { return !this.readOnly && this.status === 'open' && !this.registered; }
+  get canRegister() {
+    return !this.readOnly && this.status === 'open' && !this.registered;
+  }
 
-/**
- * Emits the registration request for the activity.
- */
-    onRegisterClick(): void {
+  /**
+   * Emits the registration request for the activity.
+   */
+  onRegisterClick(): void {
     if (this.pendingApproval) {
       this.blockedRegister.emit();
       return;

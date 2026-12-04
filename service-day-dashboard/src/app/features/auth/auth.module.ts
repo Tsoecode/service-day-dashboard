@@ -8,6 +8,9 @@ import { LoginComponent } from './login/login.component';
  */
 @NgModule({
   declarations: [LoginComponent],
-  imports: [SharedModule, RouterModule.forChild([{ path: '', component: LoginComponent }])]
+  imports: [
+    SharedModule,
+    RouterModule.forChild([{ path: '', component: LoginComponent }]),
+  ],
 })
 export class AuthModule {}

@@ -14,34 +14,51 @@
       <select id="bf-target" class="input" formControlName="target">
         <option value="all">All employees</option>
         <option value="registered">Employees registered for an activity</option>
-        <option value="unregistered">Employees NOT registered for an activity</option>
+        <option value="unregistered">
+          Employees NOT registered for an activity
+        </option>
       </select>
     </div>
     @if (needsActivity) {
       <div class="field span-2">
         <label for="bf-activity">Activity</label>
-        <select id="bf-activity" class="input" formControlName="activityId" [class.invalid]="invalid('activityId')">
+        <select
+          id="bf-activity"
+          class="input"
+          formControlName="activityId"
+          [class.invalid]="invalid('activityId')"
+        >
           <option value="">Select an activity</option>
           @for (a of activities; track a.id) {
             <option [value]="a.id">{{ a.title }} — {{ a.ngoName }}</option>
           }
         </select>
-        @if (invalid('activityId')) {
+        @if (invalid("activityId")) {
           <p class="error">Choose the activity this message is about.</p>
         }
       </div>
     }
     <div class="field span-2">
       <label for="bf-title">Title</label>
-      <input id="bf-title" class="input" formControlName="title" [class.invalid]="invalid('title')" />
-      @if (invalid('title')) {
+      <input
+        id="bf-title"
+        class="input"
+        formControlName="title"
+        [class.invalid]="invalid('title')"
+      />
+      @if (invalid("title")) {
         <p class="error">Title is required (max 80 characters).</p>
       }
     </div>
     <div class="field span-2">
       <label for="bf-msg">Message</label>
-      <textarea id="bf-msg" class="input" formControlName="message" [class.invalid]="invalid('message')"></textarea>
-      @if (invalid('message')) {
+      <textarea
+        id="bf-msg"
+        class="input"
+        formControlName="message"
+        [class.invalid]="invalid('message')"
+      ></textarea>
+      @if (invalid("message")) {
         <p class="error">Message is required (max 400 characters).</p>
       }
     </div>
@@ -50,6 +67,9 @@
     <p class="alert" role="alert">{{ serverError }}</p>
   }
   <div class="form-actions">
-    <button type="submit" class="btn btn--primary" [disabled]="sending"><app-icon name="send"></app-icon>{{ sending ? 'Sending…' : 'Send notification' }}</button>
+    <button type="submit" class="btn btn--primary" [disabled]="sending">
+      <app-icon name="send"></app-icon
+      >{{ sending ? "Sending…" : "Send notification" }}
+    </button>
   </div>
 </form>

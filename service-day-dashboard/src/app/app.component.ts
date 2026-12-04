@@ -1,4 +1,3 @@
-
 import { Component, ChangeDetectionStrategy } from '@angular/core';
 
 /**
@@ -8,6 +7,6 @@ import { Component, ChangeDetectionStrategy } from '@angular/core';
   selector: 'app-root',
   template: '<router-outlet></router-outlet>',
   changeDetection: ChangeDetectionStrategy.Eager,
-  standalone: false
+  standalone: false,
 })
 export class AppComponent {}

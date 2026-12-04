@@ -7,9 +7,27 @@
         <stop offset="100%" stop-color="var(--donut-end, #5434ec)" />
       </linearGradient>
     </defs>
-    <circle cx="70" cy="70" [attr.r]="radius" fill="none" stroke="#ffe3f1" stroke-width="18" />
-    <circle cx="70" cy="70" [attr.r]="radius" fill="none" stroke="url(#donutGrad)" stroke-width="18" stroke-linecap="round"
-            [attr.stroke-dasharray]="dash + ' ' + circumference" transform="rotate(-90 70 70)" />
+    <circle
+      cx="70"
+      cy="70"
+      [attr.r]="radius"
+      fill="none"
+      stroke="#ffe3f1"
+      stroke-width="18"
+    />
+    <circle
+      cx="70"
+      cy="70"
+      [attr.r]="radius"
+      fill="none"
+      stroke="url(#donutGrad)"
+      stroke-width="18"
+      stroke-linecap="round"
+      [attr.stroke-dasharray]="dash + ' ' + circumference"
+      transform="rotate(-90 70 70)"
+    />
   </svg>
-  <figcaption><strong>{{ percent }}%</strong><span>{{ label }}</span></figcaption>
+  <figcaption>
+    <strong>{{ percent }}%</strong><span>{{ label }}</span>
+  </figcaption>
 </figure>
