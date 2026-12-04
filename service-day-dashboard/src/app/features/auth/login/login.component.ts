@@ -75,6 +75,7 @@ export class LoginComponent {
  * Validates and submits the new employee account details.
  */
     submitRegistration(): void {
+    if (this.registering) return;
     this.errorMessage = '';
     this.successMessage = '';
     if (this.registerForm.invalid) { this.registerForm.markAllAsTouched(); return; }

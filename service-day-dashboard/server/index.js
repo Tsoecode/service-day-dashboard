@@ -126,7 +126,7 @@ let db;
 let writeQueue = Promise.resolve();
 function persist() {
   const snapshot = structuredClone(db);
-  writeQueue = writeQueue.then(() =>
+  writeQueue = writeQueue.catch(() => {}).then(() =>
     Database.findOneAndUpdate(
       {},
       { $set: snapshot },
