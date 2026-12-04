@@ -25,6 +25,14 @@ The API requires MongoDB. For local development, install and start MongoDB Commu
 
 On first startup, MongoDB is seeded from `public/data/*.json`. Later restarts load persisted data from MongoDB. The API does not start until its initial MongoDB connection succeeds.
 
+### Deploy to Vercel
+The `api/` entry points expose the Express API as Vercel Functions; the Angular app and `/api/*` routes are served from the same deployment, so the frontend uses same-origin API requests. In Vercel, open the project **Settings → Environment Variables** and add these for **Production** (and Preview/Development if needed):
+
+- `MONGODB_URI`: MongoDB Atlas driver URI, including the database name, e.g. `/service-day-dashboard` before query options. URL-encode special characters in the database user's password.
+- `JWT_SECRET`: a private random value of at least 32 characters. Generate a fresh value; do not reuse a database password or commit it.
+
+Then redeploy so the function starts with these variables. In Atlas, ensure the database user has access to the named database and the cluster's Network Access list allows connections from the Vercel deployment. Vercel's outbound IPs may not be fixed on your plan; prefer a static-egress option where available. Only use a broad Atlas IP rule if you accept that exposure and have secured the database user with a strong, least-privilege password. Verify the deployed API at `https://<your-domain>/api/health` (expect `{"status":"ok"}`). A missing/incorrect environment variable, Atlas IP block, or invalid URI will prevent MongoDB-backed API requests from working; check the Vercel Function logs for the connection error. Do not set a frontend API URL or put MongoDB credentials in Angular/browser variables.
+
 ### Email setup (optional)
 Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, and `MAIL_FROM` in `.env` to send email. Without SMTP credentials, notifications remain available in-app and scheduled email sending is skipped. The scheduler checks every minute for configured reminders (for example, 1 week, 3 days, and 1 day before an activity).
 

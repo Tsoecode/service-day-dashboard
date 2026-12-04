@@ -1,13 +1,14 @@
 {
+  "outputDirectory": "dist/service-day-dashboard/browser",
+  "functions": {
+    "api/**/*.js": {
+      "includeFiles": "public/data/**"
+    }
+  },
   "rewrites": [
-    {
-      "source": "/api/(.*)",
-      "destination": "/api"
-    },
     {
       "source": "/(.*)",
       "destination": "/index.html"
     }
-  ],
-  "outputDirectory": "dist/service-day-dashboard/browser"
+  ]
 }
