@@ -917,12 +917,10 @@ cron.schedule("* * * * *", runReminders);
 app.use((err, _req, res, _next) => {
   const status = Number(err.status) || 500;
   if (status >= 500) console.error(err);
-  res
-    .status(status)
-    .json({
-      message:
-        status === 500 ? "An unexpected server error occurred." : err.message,
-    });
+  res.status(status).json({
+    message:
+      status === 500 ? "An unexpected server error occurred." : err.message,
+  });
 });
 dbReady = mongoose.connect(MONGODB_URI).then(async () => {
   const stored = await Database.findOne().lean();
