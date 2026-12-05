@@ -697,32 +697,81 @@ app.post("/api/activities", auth, admin, (req, res) => {
   persist();
   res.status(201).json(publicActivity(a));
 });
-app.put("/api/activities/:id", auth, admin, (req, res) => {
-  const a = findActivity(req.params.id);
-  validateActivity(req.body);
-  if (Number(req.body.maxParticipants) < countFor(a.id))
-    fail(409, "Maximum cannot be lower than current registrations.");
-  const changed = [
-    "startAt",
-    "endAt",
-    "cutoffAt",
-    "location",
-    "maxParticipants",
-    "title",
-  ].some((k) => String(a[k]) !== String(req.body[k]));
-  Object.assign(a, req.body, {
-    maxParticipants: Number(req.body.maxParticipants),
-  });
-  if (changed)
-    notifyRegistered(
-      a,
-      "update",
-      "Activity updated",
-      `${a.title} by ${a.ngoName} has been updated. Review the new details.`,
+app.put(
+  "/api/activities/:id",
+  auth,
+  admin,
+  asyncRoute(async (req, res) => {
+    const current = findActivity(req.params.id);
+    validateActivity(req.body);
+    if (Number(req.body.maxParticipants) < countFor(current.id))
+      fail(409, "Maximum cannot be lower than current registrations.");
+
+    const changed = [
+      "startAt",
+      "endAt",
+      "cutoffAt",
+      "location",
+      "maxParticipants",
+      "title",
+    ].some((key) => String(current[key]) !== String(req.body[key]));
+    const activityFields = [
+      "ngoName",
+      "title",
+      "serviceType",
+      "description",
+      "imageUrl",
+      "location",
+      "startAt",
+      "endAt",
+      "cutoffAt",
+      "maxParticipants",
+    ];
+    const update = Object.fromEntries(
+      activityFields
+        .filter((key) => Object.hasOwn(req.body, key))
+        .map((key) => [
+          `activities.$.${key}`,
+          key === "maxParticipants"
+            ? Number(req.body[key])
+            : req.body[key],
+        ]),
     );
-  persist();
-  res.json(publicActivity(a));
-});
+    writeQueue = writeQueue.catch(() => {}).then(() =>
+      Database.findOneAndUpdate(
+        { _id: databaseId, activities: { $elemMatch: { id: current.id } } },
+        { $set: update },
+        { returnDocument: "after" },
+      ).lean(),
+    );
+    const stored = await writeQueue;
+    if (!stored) fail(404, "Activity not found.");
+
+    db.activities = stored.activities ?? [];
+    db.registrations = stored.registrations ?? db.registrations;
+    const activity = findActivity(current.id);
+    if (changed) {
+      const notificationCount = db.notifications.length;
+      notifyRegistered(
+        activity,
+        "update",
+        "Activity updated",
+        `${activity.title} by ${activity.ngoName} has been updated. Review the new details.`,
+      );
+      const newNotifications = db.notifications.slice(
+        0,
+        db.notifications.length - notificationCount,
+      );
+      if (newNotifications.length) {
+        await Database.updateOne(
+          { _id: databaseId },
+          { $push: { notifications: { $each: newNotifications, $position: 0 } } },
+        );
+      }
+    }
+    res.json(publicActivity(activity));
+  }),
+);
 app.delete("/api/activities/:id", auth, admin, (req, res) => {
   const a = findActivity(req.params.id);
   notifyRegistered(

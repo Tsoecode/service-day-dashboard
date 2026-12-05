@@ -77,7 +77,12 @@ $sidebar-w: 260px;
 .scrim { display: none; }
 
 @media (max-width: 1023px) {
-  .sidebar { position: fixed; inset: 0 auto 0 0; transform: translateX(-100%); transition: transform 0.25s ease; box-shadow: 0 0 40px rgba(20, 16, 54, 0.25); }
+  .sidebar {
+    position: fixed; inset: 0 auto 0 0; height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain;
+    transform: translateX(-100%); transition: transform 0.25s ease; box-shadow: 0 0 40px rgba(20, 16, 54, 0.25);
+  }
+  .menu { flex: 0 0 auto; overflow: visible; }
+  .profile { flex: none; }
   .frame--open .sidebar { transform: none; }
   .frame--open .scrim { display: block; position: fixed; inset: 0; z-index: 50; background: rgba(20, 16, 54, 0.4); }
   .topbar__menu { display: inline-flex; background: #fff; }
