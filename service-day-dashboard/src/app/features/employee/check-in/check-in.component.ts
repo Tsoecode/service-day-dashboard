@@ -51,6 +51,7 @@ export class CheckInComponent implements OnInit, OnDestroy {
     !!navigator.mediaDevices?.getUserMedia;
   private stream: MediaStream | null = null;
   private timer = 0;
+  private handlingScan = false;
 
   readonly mine$ = combineLatest([
     this.activities.activities$,
@@ -99,6 +100,7 @@ export class CheckInComponent implements OnInit, OnDestroy {
   submit(): void {
     this.error = '';
     this.result = null;
+    if (this.busy) return;
     const token = extractCode(this.code);
     if (!token) {
       this.error = 'Enter or scan the QR code shown at the activity.';
@@ -116,6 +118,8 @@ export class CheckInComponent implements OnInit, OnDestroy {
       error: (e: HttpErrorResponse) => {
         this.busy = false;
         this.error = e.error?.message ?? 'Check-in failed.';
+        this.code = '';
+        if (this.handlingScan) this.stopCamera();
       },
     });
   }
@@ -144,6 +148,7 @@ export class CheckInComponent implements OnInit, OnDestroy {
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
     this.scanning = false;
+    this.handlingScan = false;
   }
 
   /**
@@ -167,7 +172,9 @@ export class CheckInComponent implements OnInit, OnDestroy {
     this.timer = window.setInterval(async () => {
       try {
         const codes = await detector.detect(el);
-        if (codes.length && !this.busy) {
+        if (codes.length && !this.busy && !this.handlingScan) {
+          this.handlingScan = true;
+          window.clearInterval(this.timer);
           this.code = codes[0].rawValue;
           this.submit();
         }
