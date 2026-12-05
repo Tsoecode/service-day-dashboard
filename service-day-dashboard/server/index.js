@@ -1190,13 +1190,14 @@ app.put(
         notification.recipientIds === "all" ||
         notification.recipientIds.includes(userId))
     ) {
-      writeQueue = writeQueue.catch(() => {}).then(() =>
+      const write = writeQueue.catch(() => {}).then(() =>
         Database.updateOne(
           { _id: databaseId, "notifications.id": notification.id },
           { $addToSet: { "notifications.$.readBy": userId } },
         ),
       );
-      await writeQueue;
+      writeQueue = write.catch(() => {});
+      await write;
       notification.readBy = [...new Set([...(notification.readBy ?? []), userId])];
     }
     res.json({ ok: true });
@@ -1215,14 +1216,15 @@ app.post(
             { "notification.recipientIds": userId },
           ],
         }];
-    writeQueue = writeQueue.catch(() => {}).then(() =>
+    const write = writeQueue.catch(() => {}).then(() =>
       Database.updateOne(
         { _id: databaseId },
         { $addToSet: { "notifications.$[notification].readBy": userId } },
         { arrayFilters: filters },
       ),
     );
-    await writeQueue;
+    writeQueue = write.catch(() => {});
+    await write;
     for (const notification of db.notifications) {
       if (
         req.user.role === "admin" ||
