@@ -19,10 +19,10 @@ export class NotificationService {
         return EMPTY;
       })
     )),
-    shareReplay({ bufferSize: 1, refCount: true })
+    shareReplay({ bufferSize: 1, refCount: false })
   );
 
-  readonly unreadCount$ = this.notifications$.pipe(map(list => list.filter(n => !n.read && n.audience === 'employee').length));
+  readonly unreadCount$ = this.notifications$.pipe(map(list => list.filter(n => !n.read && n.audience === 'employee').length), shareReplay({ bufferSize: 1, refCount: false }));
 
 /**
  * Creates this class and sets up its dependencies.
