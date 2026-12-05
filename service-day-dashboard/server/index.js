@@ -130,11 +130,89 @@ let databaseId;
 let writeQueue = Promise.resolve();
 function persist() {
   const snapshot = structuredClone(db);
+  const mergeStoredActivities = {
+    $map: {
+      input: { $literal: snapshot.activities },
+      as: "activity",
+      in: {
+        $mergeObjects: [
+          "$$activity",
+          {
+            qrToken: {
+              $let: {
+                vars: {
+                  stored: {
+                    $arrayElemAt: [
+                      {
+                        $filter: {
+                          input: { $ifNull: ["$activities", []] },
+                          as: "storedActivity",
+                          cond: { $eq: ["$$storedActivity.id", "$$activity.id"] },
+                        },
+                      },
+                      0,
+                    ],
+                  },
+                },
+                in: { $ifNull: ["$$stored.qrToken", "$$activity.qrToken"] },
+              },
+            },
+          },
+        ],
+      },
+    },
+  };
+  const mergeStoredCheckIns = {
+    $map: {
+      input: { $literal: snapshot.registrations },
+      as: "registration",
+      in: {
+        $mergeObjects: [
+          "$$registration",
+          {
+            checkedInAt: {
+              $let: {
+                vars: {
+                  stored: {
+                    $arrayElemAt: [
+                      {
+                        $filter: {
+                          input: { $ifNull: ["$registrations", []] },
+                          as: "storedRegistration",
+                          cond: { $eq: ["$$storedRegistration.id", "$$registration.id"] },
+                        },
+                      },
+                      0,
+                    ],
+                  },
+                },
+                in: { $ifNull: ["$$stored.checkedInAt", "$$registration.checkedInAt"] },
+              },
+            },
+          },
+        ],
+      },
+    },
+  };
   writeQueue = writeQueue.catch(() => {}).then(() =>
     Database.findOneAndUpdate(
       { _id: databaseId },
-      { $set: snapshot },
-      { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
+      [
+        {
+          $set: {
+            ...Object.fromEntries(
+              Object.entries(snapshot)
+                .filter(
+                  ([key]) => !["activities", "registrations"].includes(key),
+                )
+                .map(([key, value]) => [key, { $literal: value }]),
+            ),
+            activities: mergeStoredActivities,
+            registrations: mergeStoredCheckIns,
+          },
+        },
+      ],
+      { returnDocument: "after" },
     ),
   );
   return writeQueue;
@@ -583,11 +661,27 @@ app.delete("/api/users/:id", auth, admin, (req, res) => {
   persist();
   res.json({ ok: true });
 });
-app.get("/api/activities", auth, (_req, res) =>
-  res.json(db.activities.map(publicActivity)),
+app.get(
+  "/api/activities",
+  auth,
+  asyncRoute(async (_req, res) => {
+    const stored = await Database.findById(databaseId).lean();
+    if (!stored) fail(503, "Activity data is unavailable.");
+    db.activities = stored.activities ?? [];
+    db.registrations = stored.registrations ?? [];
+    res.json(db.activities.map(publicActivity));
+  }),
 );
-app.get("/api/activities/:id", auth, (req, res) =>
-  res.json(publicActivity(findActivity(req.params.id))),
+app.get(
+  "/api/activities/:id",
+  auth,
+  asyncRoute(async (req, res) => {
+    const stored = await Database.findById(databaseId).lean();
+    if (!stored) fail(503, "Activity data is unavailable.");
+    db.activities = stored.activities ?? [];
+    db.registrations = stored.registrations ?? [];
+    res.json(publicActivity(findActivity(req.params.id)));
+  }),
 );
 app.post("/api/activities", auth, admin, (req, res) => {
   validateActivity(req.body);
@@ -647,21 +741,74 @@ app.delete("/api/activities/:id", auth, admin, (req, res) => {
   persist();
   res.json({ deleted: a.id });
 });
-app.post("/api/activities/:id/qr", auth, admin, (req, res) => {
-  const a = findActivity(req.params.id);
-  if (!a.qrToken || req.body.regenerate)
-    a.qrToken = `SDQR-${a.id.toUpperCase()}-${randomBytes(24).toString("hex")}`;
-  persist();
-  res.json(publicActivity(a));
-});
-app.get("/api/registrations", auth, (req, res) => {
-  const list = db.registrations.filter(
-    (r) =>
-      r.status === "registered" &&
-      (req.user.role === "admin" || r.userId === req.user.id),
-  );
-  res.json(list.map(publicRegistration));
-});
+app.post(
+  "/api/activities/:id/qr",
+  auth,
+  admin,
+  asyncRoute(async (req, res) => {
+    const stored = await Database.findById(databaseId, {
+      activities: 1,
+      registrations: 1,
+    }).lean();
+    if (!stored) fail(503, "Activity data is unavailable.");
+    const activity = (stored.activities ?? []).find(
+      (item) => item.id === req.params.id,
+    );
+    if (!activity) fail(404, "Activity not found.");
+
+    if (!activity.qrToken || req.body.regenerate) {
+      activity.qrToken = `SDQR-${activity.id.toUpperCase()}-${randomBytes(24).toString("hex")}`;
+      const filter = {
+        _id: databaseId,
+        activities: {
+          $elemMatch: {
+            id: activity.id,
+            qrToken: activity.qrToken ?? null,
+          },
+        },
+      };
+      const updated = await Database.findOneAndUpdate(
+        filter,
+        { $set: { "activities.$.qrToken": activity.qrToken } },
+        { returnDocument: "after" },
+      ).lean();
+      if (!updated) fail(409, "Activity changed while generating its QR code.");
+      db.activities = updated.activities ?? [];
+      db.registrations = updated.registrations ?? [];
+      res.json(publicActivity(
+        db.activities.find((item) => item.id === activity.id),
+      ));
+      return;
+    }
+
+    db.activities = stored.activities ?? [];
+    db.registrations = stored.registrations ?? [];
+    res.json(publicActivity(activity));
+  }),
+);
+app.get(
+  "/api/registrations",
+  auth,
+  asyncRoute(async (req, res) => {
+    const stored = await Database.findById(databaseId, {
+      users: 1,
+      activities: 1,
+      registrations: 1,
+    }).lean();
+    if (!stored) fail(503, "Registration data is unavailable.");
+    Object.assign(db, {
+      users: stored.users ?? [],
+      activities: stored.activities ?? [],
+      registrations: stored.registrations ?? [],
+    });
+    const list = db.registrations.filter(
+      (r) =>
+        r.status === "registered" &&
+        (req.user.role === "admin" || r.userId === req.user.id),
+    );
+    res.json(list.map(publicRegistration));
+  }),
+);
 app.post("/api/registrations", auth, employee, (req, res) => {
   const a = findActivity(req.body.activityId);
   assertCanJoin(req.user.id, a);
@@ -735,38 +882,101 @@ app.delete("/api/registrations/:id", auth, employee, (req, res) => {
   persist();
   res.json({ cancelled: r.id });
 });
-app.post("/api/checkin", auth, employee, (req, res) => {
-  const code = String(req.body.code ?? "").trim();
-  if (!code) fail(400, "Enter or scan a QR code.");
-  const a = db.activities.find((x) => x.qrToken && x.qrToken === code);
-  if (!a) fail(404, "This QR code is not valid.");
-  const r = db.registrations.find(
-    (x) =>
-      x.activityId === a.id &&
-      x.userId === req.user.id &&
-      x.status === "registered",
-  );
-  if (!r) fail(403, `You are not registered for ${a.title}.`);
-  if (r.checkedInAt)
-    fail(409, "You have already checked in for this activity.");
-  const now = Date.now();
-  if (now < Date.parse(a.startAt) - 3600000)
-    fail(400, "Check-in opens 1 hour before the activity starts.");
-  if (now > Date.parse(a.endAt)) fail(400, "This activity has already ended.");
-  r.checkedInAt = new Date(now).toISOString();
-  notifyUser(
-    req.user.id,
-    a,
-    "checkin",
-    "Checked in",
-    `Your arrival at ${a.title} was recorded.`,
-  );
-  persist();
-  res.json({
-    registration: publicRegistration(r),
-    activity: publicActivity(a),
-  });
-});
+app.post(
+  "/api/checkin",
+  auth,
+  employee,
+  asyncRoute(async (req, res) => {
+    const code = String(req.body.code ?? "").trim();
+    if (!code) fail(400, "Enter or scan a QR code.");
+
+    const stored = await Database.findById(databaseId, {
+      activities: 1,
+      registrations: 1,
+    }).lean();
+    if (!stored) fail(503, "Check-in data is unavailable.");
+    const activity = (stored.activities ?? []).find(
+      (item) => item.qrToken && item.qrToken === code,
+    );
+    if (!activity) fail(404, "This QR code is not valid.");
+    const registration = (stored.registrations ?? []).find(
+      (item) =>
+        item.activityId === activity.id &&
+        item.userId === req.user.id &&
+        item.status === "registered",
+    );
+    if (!registration) fail(403, `You are not registered for ${activity.title}.`);
+    if (registration.checkedInAt)
+      fail(409, "You have already checked in for this activity.");
+    const now = Date.now();
+    if (now < Date.parse(activity.startAt) - 3600000)
+      fail(400, "Check-in opens 1 hour before the activity starts.");
+    if (now > Date.parse(activity.endAt))
+      fail(400, "This activity has already ended.");
+
+    const checkedInAt = new Date(now).toISOString();
+    const notificationRecord = {
+      id: id("n"),
+      audience: "employee",
+      recipientIds: [req.user.id],
+      recipientLabel: req.user.name ?? "",
+      ngoName: activity.ngoName ?? null,
+      activityId: activity.id,
+      type: "checkin",
+      title: "Checked in",
+      message: `Your arrival at ${activity.title} was recorded.`,
+      urgent: false,
+      createdAt: checkedInAt,
+      readBy: [],
+    };
+    const updated = await Database.findOneAndUpdate(
+      {
+        _id: databaseId,
+        activities: { $elemMatch: { id: activity.id, qrToken: code } },
+        registrations: {
+          $elemMatch: {
+            id: registration.id,
+            userId: req.user.id,
+            status: "registered",
+            checkedInAt: null,
+          },
+        },
+      },
+      {
+        $set: { "registrations.$[registration].checkedInAt": checkedInAt },
+        $push: { notifications: notificationRecord },
+      },
+      {
+        arrayFilters: [
+          {
+            "registration.id": registration.id,
+            "registration.userId": req.user.id,
+            "registration.status": "registered",
+            "registration.checkedInAt": null,
+          },
+        ],
+        returnDocument: "after",
+      },
+    ).lean();
+    if (!updated) fail(409, "Check-in was already recorded. Please refresh.");
+
+    Object.assign(db, {
+      activities: updated.activities ?? [],
+      registrations: updated.registrations ?? [],
+    });
+    db.notifications.unshift(notificationRecord);
+    const savedActivity = db.activities.find(
+      (item) => item.id === activity.id,
+    );
+    const savedRegistration = db.registrations.find(
+      (item) => item.id === registration.id,
+    );
+    res.json({
+      registration: publicRegistration(savedRegistration),
+      activity: publicActivity(savedActivity),
+    });
+  }),
+);
 app.get("/api/notifications", auth, (req, res) => {
   const list =
     req.user.role === "admin"
