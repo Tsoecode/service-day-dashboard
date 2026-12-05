@@ -1384,7 +1384,7 @@ app.get(
     res.json(list.map((n) => notification(n, req.user.id)));
   }),
 );
-app.post("/api/notifications/broadcast", auth, admin, (req, res) => {
+app.post("/api/notifications/broadcast", auth, admin, asyncRoute(async (req, res) => {
   const { title, message, target, activityId, type } = req.body;
   if (
     !String(title ?? "").trim() ||
@@ -1426,7 +1426,7 @@ app.post("/api/notifications/broadcast", auth, admin, (req, res) => {
     message: message.trim(),
     urgent: type === "urgent",
   });
-  persist();
+  await persist();
   const emails =
     recipients === "all"
       ? db.users.filter((u) => u.role === "employee" && u.status === "approved")
@@ -1437,7 +1437,7 @@ app.post("/api/notifications/broadcast", auth, admin, (req, res) => {
     n.message,
   );
   res.status(201).json(notification(n, req.user.id));
-});
+}));
 app.put(
   "/api/notifications/:id/read",
   auth,
@@ -1500,7 +1500,7 @@ app.post(
   }),
 );
 app.get("/api/reminder-settings", auth, (_req, res) => res.json(db.settings));
-app.put("/api/reminder-settings", auth, admin, (req, res) => {
+app.put("/api/reminder-settings", auth, admin, asyncRoute(async (req, res) => {
   if (!Array.isArray(req.body.rules))
     fail(400, "Reminder rules must be an array.");
   db.settings = {
@@ -1512,9 +1512,9 @@ app.put("/api/reminder-settings", auth, admin, (req, res) => {
     })),
     notifyNgos: !!req.body.notifyNgos,
   };
-  persist();
+  await persist();
   res.json(db.settings);
-});
+}));
 
 let transporter;
 if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS)
