@@ -574,8 +574,31 @@ async function login(req, res, role) {
   if (user.status === "rejected")
     fail(403, user.decisionMessage || "Your account was not approved.");
   if (user.password && !user.password.startsWith("$2")) {
-    user.password = await bcrypt.hash(user.password, 12);
-    await persist();
+    const legacyPassword = user.password;
+    const passwordHash = await bcrypt.hash(legacyPassword, 12);
+    const write = writeQueue.catch(() => {}).then(() =>
+      Database.updateOne(
+        {
+          _id: databaseId,
+          users: { $elemMatch: { id: user.id, password: legacyPassword } },
+        },
+        { $set: { "users.$.password": passwordHash } },
+      ),
+    );
+    writeQueue = write.catch(() => {});
+    const result = await write;
+    if (result.matchedCount) {
+      user.password = passwordHash;
+    } else {
+      const latest = await Database.findById(databaseId, { users: 1 }).lean();
+      const latestUser = latest?.users?.find((item) => item.id === user.id);
+      if (
+        !latestUser?.password?.startsWith("$2") ||
+        !(await bcrypt.compare(legacyPassword, latestUser.password))
+      )
+        fail(401, "Invalid email or password.");
+      user.password = latestUser.password;
+    }
   }
   res.json({ user: safeUser(user), token: issueToken(user) });
 }
