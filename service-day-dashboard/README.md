@@ -23,7 +23,7 @@ The API requires MongoDB. For local development, install and start MongoDB Commu
 4. Select **Connect → Drivers**, copy the connection URI, replace `<password>` with the database user's password, and add `/service-day-dashboard` before any query options.
 5. Put the URI in local `.env` as `MONGODB_URI=...`; never commit `.env` or share the URI.
 
-On first startup, MongoDB is seeded from `public/data/*.json`. Later restarts load persisted data from MongoDB. The API does not start until its initial MongoDB connection succeeds.
+On the first startup against an empty database, MongoDB is seeded once from `public/data/*.json` and the initial document is saved in MongoDB. Later restarts load that saved document; seed files are not used again unless the MongoDB document is deleted. The API does not start until its initial MongoDB connection succeeds.
 
 ### Deploy to Vercel
 The `api/` entry points expose the Express API as Vercel Functions; the Angular app and `/api/*` routes are served from the same deployment, so the frontend uses same-origin API requests. In Vercel, open the project **Settings → Environment Variables** and add these for **Production** (and Preview/Development if needed):
@@ -64,7 +64,7 @@ Modules
 - JWT bearer authentication protects API routes; administrator and employee actions use role checks. User passwords are hashed with bcrypt after first successful demo login and for newly registered users.
 - Activity and registration routes enforce capacity, registration cut-off, overlapping activity, and attendance-window rules. Admin-generated QR tokens are cryptographically random; QR codes contain a URL that can be opened on another device while both devices can reach the server.
 - Scheduled reminders run once per minute using node-cron and create in-app notifications. Configure SMTP in `.env` to email registered employees for reminders and administrator broadcasts; notifications remain available in-app when SMTP is not configured.
-- Pages refresh without reload: `SyncService` polls the API every 5 seconds and after each mutation.
+- Pages refresh without reload: `SyncService` polls live data every 15 seconds while the page is visible and refreshes after mutations.
 
 ## 5. Use-case coverage
 | Use case | Implementation |

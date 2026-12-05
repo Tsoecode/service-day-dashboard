@@ -36,6 +36,9 @@ const dbSchema = new mongoose.Schema(
   { timestamps: true, minimize: false },
 );
 const Database = mongoose.model("ServiceDayDatabase", dbSchema);
+const INITIAL_DATABASE_ID = new mongoose.Types.ObjectId(
+  "000000000000000000000001",
+);
 
 function seedDatabase() {
   const users = JSON.parse(
@@ -123,12 +126,13 @@ function seedDatabase() {
 }
 
 let db;
+let databaseId;
 let writeQueue = Promise.resolve();
 function persist() {
   const snapshot = structuredClone(db);
   writeQueue = writeQueue.catch(() => {}).then(() =>
     Database.findOneAndUpdate(
-      {},
+      { _id: databaseId },
       { $set: snapshot },
       { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
     ),
@@ -388,9 +392,17 @@ function assertCanJoin(userId, activity, ignoreId) {
     fail(409, "This activity overlaps another registration.");
 }
 
-app.get("/api/health", (_req, res) =>
-  res.json({
-    status: mongoose.connection.readyState === 1 ? "ok" : "unavailable",
+app.get(
+  "/api/health",
+  asyncRoute(async (_req, res) => {
+    try {
+      await dbReady;
+    } catch {
+      return res.status(503).json({ status: "unavailable" });
+    }
+    if (mongoose.connection.readyState !== 1)
+      return res.status(503).json({ status: "unavailable" });
+    res.json({ status: "ok" });
   }),
 );
 app.post(
@@ -887,6 +899,7 @@ async function sendEmail(to, subject, text) {
 }
 function runReminders() {
   if (!db) return;
+  let changed = false;
   const now = Date.now();
   for (const activity of db.activities) {
     const registered = db.registrations.filter(
@@ -904,6 +917,7 @@ function runReminders() {
       const key = `reminder:${activity.id}:${rule.id}:${bucket}`;
       if (db.sentKeys.includes(key)) continue;
       db.sentKeys.push(key);
+      changed = true;
       for (const userId of new Set(registered.map((r) => r.userId))) {
         const user = db.users.find((u) => u.id === userId);
         const n = addNotification({
@@ -919,7 +933,7 @@ function runReminders() {
       }
     }
   }
-  persist();
+  if (changed) persist();
 }
 cron.schedule("* * * * *", runReminders);
 app.use((err, _req, res, _next) => {
@@ -931,19 +945,30 @@ app.use((err, _req, res, _next) => {
   });
 });
 dbReady = mongoose.connect(MONGODB_URI).then(async () => {
-  const stored = await Database.findOne().lean();
-  db = stored
-    ? {
-        users: stored.users ?? [],
-        approvalHistory: stored.approvalHistory ?? [],
-        activities: stored.activities ?? [],
-        registrations: stored.registrations ?? [],
-        notifications: stored.notifications ?? [],
-        settings: stored.settings ?? { rules: [], notifyNgos: false },
-        sentKeys: stored.sentKeys ?? [],
-      }
-    : seedDatabase();
-  if (!stored) await persist();
+  let stored = await Database.findById(INITIAL_DATABASE_ID).lean();
+  if (!stored) stored = await Database.findOne().lean();
+  if (!stored) {
+    try {
+      stored = await Database.create({
+        _id: INITIAL_DATABASE_ID,
+        ...seedDatabase(),
+      });
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+      stored = await Database.findById(INITIAL_DATABASE_ID).lean();
+      if (!stored) throw error;
+    }
+  }
+  databaseId = stored._id;
+  db = {
+    users: stored.users ?? [],
+    approvalHistory: stored.approvalHistory ?? [],
+    activities: stored.activities ?? [],
+    registrations: stored.registrations ?? [],
+    notifications: stored.notifications ?? [],
+    settings: stored.settings ?? { rules: [], notifyNgos: false },
+    sentKeys: stored.sentKeys ?? [],
+  };
 });
 dbReady
   .then(() => {
