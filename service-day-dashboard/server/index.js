@@ -162,6 +162,63 @@ function persist() {
       },
     },
   };
+  const mergeStoredNotifications = {
+    $concatArrays: [
+      {
+        $map: {
+          input: { $literal: snapshot.notifications },
+          as: "notification",
+          in: {
+            $mergeObjects: [
+              "$$notification",
+              {
+                readBy: {
+                  $setUnion: [
+                    { $ifNull: ["$$notification.readBy", []] },
+                    {
+                      $let: {
+                        vars: {
+                          stored: {
+                            $arrayElemAt: [
+                              {
+                                $filter: {
+                                  input: { $ifNull: ["$notifications", []] },
+                                  as: "storedNotification",
+                                  cond: { $eq: ["$$storedNotification.id", "$$notification.id"] },
+                                },
+                              },
+                              0,
+                            ],
+                          },
+                        },
+                        in: { $ifNull: ["$$stored.readBy", []] },
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      },
+      {
+        $filter: {
+          input: { $ifNull: ["$notifications", []] },
+          as: "storedNotification",
+          cond: {
+            $not: [
+              {
+                $in: [
+                  "$$storedNotification.id",
+                  { $map: { input: { $literal: snapshot.notifications }, as: "notification", in: "$$notification.id" } },
+                ],
+              },
+            ],
+          },
+        },
+      },
+    ],
+  };
   const mergeStoredCheckIns = {
     $map: {
       input: { $literal: snapshot.registrations },
@@ -203,12 +260,13 @@ function persist() {
             ...Object.fromEntries(
               Object.entries(snapshot)
                 .filter(
-                  ([key]) => !["activities", "registrations"].includes(key),
+                  ([key]) => !["activities", "registrations", "notifications"].includes(key),
                 )
                 .map(([key, value]) => [key, { $literal: value }]),
             ),
             activities: mergeStoredActivities,
             registrations: mergeStoredCheckIns,
+            notifications: mergeStoredNotifications,
           },
         },
       ],
@@ -1110,33 +1168,145 @@ app.post("/api/notifications/broadcast", auth, admin, (req, res) => {
   );
   res.status(201).json(notification(n, req.user.id));
 });
-app.put("/api/notifications/:id/read", auth, (req, res) => {
-  const n = db.notifications.find(
-    (x) =>
-      x.id === req.params.id &&
-      (req.user.role === "admin" ||
-        x.recipientIds === "all" ||
-        x.recipientIds.includes(req.user.id)),
-  );
-  if (n && !n.readBy.includes(req.user.id)) {
-    n.readBy.push(req.user.id);
-    persist();
-  }
-  res.json({ ok: true });
-});
-app.post("/api/notifications/read-all", auth, (req, res) => {
-  db.notifications.forEach((n) => {
-    if (
-      (req.user.role === "admin" ||
-        n.recipientIds === "all" ||
-        n.recipientIds.includes(req.user.id)) &&
-      !n.readBy.includes(req.user.id)
-    )
-      n.readBy.push(req.user.id);
-  });
-  persist();
-  res.json({ ok: true });
-});
+app.put(
+  "/api/notifications/:id/read",
+  auth,
+  asyncRoute(async (req, res) => {
+    const userId = req.user.id;
+    const canReadAll = req.user.role === "admin";
+    writeQueue = writeQueue.catch(() => {})
+      .then(() =>
+        Database.findOneAndUpdate(
+          { _id: databaseId },
+          [
+            {
+              $set: {
+                notifications: {
+                  $map: {
+                    input: { $ifNull: ["$notifications", []] },
+                    as: "notification",
+                    in: {
+                      $cond: [
+                        {
+                          $and: [
+                            { $eq: ["$$notification.id", { $literal: req.params.id }] },
+                            {
+                              $or: [
+                                { $literal: canReadAll },
+                                { $eq: ["$$notification.recipientIds", "all"] },
+                                {
+                                  $in: [
+                                    { $literal: userId },
+                                    {
+                                      $cond: [
+                                        { $isArray: "$$notification.recipientIds" },
+                                        "$$notification.recipientIds",
+                                        [],
+                                      ],
+                                    },
+                                  ],
+                                },
+                              ],
+                            },
+                          ],
+                        },
+                        {
+                          $mergeObjects: [
+                            "$$notification",
+                            {
+                              readBy: {
+                                $setUnion: [
+                                  { $ifNull: ["$$notification.readBy", []] },
+                                  [{ $literal: userId }],
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                        "$$notification",
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+          ],
+          { returnDocument: "after" },
+        ).lean(),
+      );
+    const updated = await writeQueue;
+    if (!updated) fail(503, "Notification data is unavailable.");
+    db.notifications = updated.notifications ?? [];
+    res.json({ ok: true });
+  }),
+);
+app.post(
+  "/api/notifications/read-all",
+  auth,
+  asyncRoute(async (req, res) => {
+    const userId = req.user.id;
+    const canReadAll = req.user.role === "admin";
+    writeQueue = writeQueue.catch(() => {})
+      .then(() =>
+        Database.findOneAndUpdate(
+          { _id: databaseId },
+          [
+            {
+              $set: {
+                notifications: {
+                  $map: {
+                    input: { $ifNull: ["$notifications", []] },
+                    as: "notification",
+                    in: {
+                      $cond: [
+                        {
+                          $or: [
+                            { $literal: canReadAll },
+                            { $eq: ["$$notification.recipientIds", "all"] },
+                            {
+                              $in: [
+                                { $literal: userId },
+                                {
+                                  $cond: [
+                                    { $isArray: "$$notification.recipientIds" },
+                                    "$$notification.recipientIds",
+                                    [],
+                                  ],
+                                },
+                              ],
+                            },
+                          ],
+                        },
+                        {
+                          $mergeObjects: [
+                            "$$notification",
+                            {
+                              readBy: {
+                                $setUnion: [
+                                  { $ifNull: ["$$notification.readBy", []] },
+                                  [{ $literal: userId }],
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                        "$$notification",
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+          ],
+          { returnDocument: "after" },
+        ).lean(),
+      );
+    const updated = await writeQueue;
+    if (!updated) fail(503, "Notification data is unavailable.");
+    db.notifications = updated.notifications ?? [];
+    res.json({ ok: true });
+  }),
+);
 app.get("/api/reminder-settings", auth, (_req, res) => res.json(db.settings));
 app.put("/api/reminder-settings", auth, admin, (req, res) => {
   if (!Array.isArray(req.body.rules))

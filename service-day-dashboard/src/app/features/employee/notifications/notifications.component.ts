@@ -69,13 +69,20 @@ export class EmployeeNotificationsComponent implements OnInit {
    * Opens the selected notification and marks it as read.
    */
   open(n: AppNotification): void {
-    if (!n.read) this.service.markRead(n.id).subscribe();
+    if (!n.read)
+      this.service.markRead(n.id).subscribe({
+        error: (e: HttpErrorResponse) =>
+          this.toast.error(e.error?.message ?? 'Unable to mark notification as read.'),
+      });
   }
   /**
    * Marks all notifications as read.
    */
   markAll(): void {
-    this.service.markAllRead().subscribe();
+    this.service.markAllRead().subscribe({
+      error: (e: HttpErrorResponse) =>
+        this.toast.error(e.error?.message ?? 'Unable to mark notifications as read.'),
+    });
   }
 
   /**
