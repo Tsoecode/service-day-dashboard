@@ -1103,17 +1103,25 @@ app.post(
     });
   }),
 );
-app.get("/api/notifications", auth, (req, res) => {
-  const list =
-    req.user.role === "admin"
-      ? db.notifications
-      : db.notifications.filter(
-          (n) =>
-            n.audience === "employee" &&
-            (n.recipientIds === "all" || n.recipientIds.includes(req.user.id)),
-        );
-  res.json(list.map((n) => notification(n, req.user.id)));
-});
+app.get(
+  "/api/notifications",
+  auth,
+  asyncRoute(async (req, res) => {
+    await writeQueue;
+    const stored = await Database.findById(databaseId, { notifications: 1 }).lean();
+    if (!stored) fail(503, "Notification data is unavailable.");
+    db.notifications = stored.notifications ?? [];
+    const list =
+      req.user.role === "admin"
+        ? db.notifications
+        : db.notifications.filter(
+            (n) =>
+              n.audience === "employee" &&
+              (n.recipientIds === "all" || n.recipientIds.includes(req.user.id)),
+          );
+    res.json(list.map((n) => notification(n, req.user.id)));
+  }),
+);
 app.post("/api/notifications/broadcast", auth, admin, (req, res) => {
   const { title, message, target, activityId, type } = req.body;
   if (

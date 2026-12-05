@@ -8,8 +8,19 @@
           Registration confirmations, activity updates and scheduled reminders
         </p>
       </div>
-      <button type="button" class="btn btn--ghost btn--sm" (click)="markAll()">
-        Mark all as read
+      <button
+        type="button"
+        class="btn btn--ghost btn--sm"
+        (click)="markAll()"
+        [disabled]="markingAll"
+        [attr.aria-busy]="markingAll"
+      >
+        @if (markingAll) {
+          <span class="loading-spinner" aria-hidden="true"></span>
+          Marking as read…
+        } @else {
+          Mark all as read
+        }
       </button>
     </div>
     <ul class="list">

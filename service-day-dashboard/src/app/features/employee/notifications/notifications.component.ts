@@ -35,6 +35,7 @@ export class EmployeeNotificationsComponent implements OnInit {
   readonly notifications$ = this.service.notifications$;
   readonly user = this.auth.user;
   confirmingRejection = false;
+  markingAll = false;
 
   /**
    * Creates this class and sets up its dependencies.
@@ -79,9 +80,14 @@ export class EmployeeNotificationsComponent implements OnInit {
    * Marks all notifications as read.
    */
   markAll(): void {
+    if (this.markingAll) return;
+    this.markingAll = true;
     this.service.markAllRead().subscribe({
-      error: (e: HttpErrorResponse) =>
-        this.toast.error(e.error?.message ?? 'Unable to mark notifications as read.'),
+      complete: () => (this.markingAll = false),
+      error: (e: HttpErrorResponse) => {
+        this.markingAll = false;
+        this.toast.error(e.error?.message ?? 'Unable to mark notifications as read.');
+      },
     });
   }
 
