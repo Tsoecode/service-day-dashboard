@@ -1,8 +1,9 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, catchError, EMPTY, map, shareReplay, switchMap, tap } from 'rxjs';
 import { AppNotification, BroadcastRequest, ReminderSettings } from '../models';
 import { SyncService } from './sync.service';
+import { ToastService } from './toast.service';
 
 const API_BASE_URL = (globalThis as typeof globalThis & { __SERVICE_DAY_API_URL__?: string }).__SERVICE_DAY_API_URL__ ?? '';
 
@@ -12,7 +13,12 @@ const API_BASE_URL = (globalThis as typeof globalThis & { __SERVICE_DAY_API_URL_
 @Injectable()
 export class NotificationService {
   readonly notifications$: Observable<AppNotification[]> = this.sync.tick$.pipe(
-    switchMap(() => this.http.get<AppNotification[]>(`${API_BASE_URL}/api/notifications`).pipe(catchError(() => EMPTY))),
+    switchMap(() => this.http.get<AppNotification[]>(`${API_BASE_URL}/api/notifications`).pipe(
+      catchError((error: HttpErrorResponse) => {
+        this.toast.error(error.error?.message ?? 'Unable to refresh notifications.');
+        return EMPTY;
+      })
+    )),
     shareReplay({ bufferSize: 1, refCount: true })
   );
 
@@ -21,7 +27,7 @@ export class NotificationService {
 /**
  * Creates this class and sets up its dependencies.
  */
-    constructor(private http: HttpClient, private sync: SyncService) {}
+    constructor(private http: HttpClient, private sync: SyncService, private toast: ToastService) {}
 
 /**
  * Sends a notification to the audience selected in the request.

@@ -1,8 +1,9 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, catchError, EMPTY, shareReplay, switchMap, tap } from 'rxjs';
 import { Registration } from '../models';
 import { SyncService } from './sync.service';
+import { ToastService } from './toast.service';
 
 const API_BASE_URL = (globalThis as typeof globalThis & { __SERVICE_DAY_API_URL__?: string }).__SERVICE_DAY_API_URL__ ?? '';
 
@@ -13,14 +14,19 @@ const API_BASE_URL = (globalThis as typeof globalThis & { __SERVICE_DAY_API_URL_
 export class RegistrationService {
   /** Employee: own registrations. Admin: every registration. */
   readonly registrations$: Observable<Registration[]> = this.sync.tick$.pipe(
-    switchMap(() => this.http.get<Registration[]>(`${API_BASE_URL}/api/registrations`).pipe(catchError(() => EMPTY))),
+    switchMap(() => this.http.get<Registration[]>(`${API_BASE_URL}/api/registrations`).pipe(
+      catchError((error: HttpErrorResponse) => {
+        this.toast.error(error.error?.message ?? 'Unable to refresh registrations.');
+        return EMPTY;
+      })
+    )),
     shareReplay({ bufferSize: 1, refCount: true })
   );
 
 /**
  * Creates this class and sets up its dependencies.
  */
-    constructor(private http: HttpClient, private sync: SyncService) {}
+    constructor(private http: HttpClient, private sync: SyncService, private toast: ToastService) {}
 
 /**
  * Submits an employee registration for the selected activity.

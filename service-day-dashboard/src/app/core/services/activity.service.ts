@@ -1,8 +1,9 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, catchError, EMPTY, shareReplay, switchMap, tap } from 'rxjs';
 import { Activity, ActivityInput } from '../models';
 import { SyncService } from './sync.service';
+import { ToastService } from './toast.service';
 
 const API_BASE_URL = (globalThis as typeof globalThis & { __SERVICE_DAY_API_URL__?: string }).__SERVICE_DAY_API_URL__ ?? '';
 
@@ -13,14 +14,19 @@ const API_BASE_URL = (globalThis as typeof globalThis & { __SERVICE_DAY_API_URL_
 export class ActivityService {
   /** Live list of activities (auto-refreshes; no page reload needed). */
   readonly activities$: Observable<Activity[]> = this.sync.tick$.pipe(
-    switchMap(() => this.http.get<Activity[]>(`${API_BASE_URL}/api/activities`).pipe(catchError(() => EMPTY))),
+    switchMap(() => this.http.get<Activity[]>(`${API_BASE_URL}/api/activities`).pipe(
+      catchError((error: HttpErrorResponse) => {
+        this.toast.error(error.error?.message ?? 'Unable to refresh activities.');
+        return EMPTY;
+      })
+    )),
     shareReplay({ bufferSize: 1, refCount: true })
   );
 
 /**
  * Creates this class and sets up its dependencies.
  */
-    constructor(private http: HttpClient, private sync: SyncService) {}
+    constructor(private http: HttpClient, private sync: SyncService, private toast: ToastService) {}
 
 /**
  * Sends the activity details to the API to create a new activity.

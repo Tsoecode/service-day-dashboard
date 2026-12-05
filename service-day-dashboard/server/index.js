@@ -289,6 +289,14 @@ app.use("/api", (req, res, next) => {
   if (req.path === "/health") return next();
   dbReady
     .then(() => {
+      if (
+        req.method === "GET" ||
+        req.path === "/auth/login" ||
+        req.path === "/auth/admin-login" ||
+        req.path === "/registrations"
+      )
+        return next();
+
       const sendJson = res.json.bind(res);
       res.json = (body) => {
         writeQueue.then(() => sendJson(body)).catch(next);
@@ -656,6 +664,52 @@ app.post("/api/users/:id/approve", auth, admin, (req, res) =>
 app.post("/api/users/:id/reject", auth, admin, (req, res) =>
   decideUser(req, res, "rejected"),
 );
+app.get("/api/users/rejection", auth, asyncRoute(async (req, res) => {
+  if (req.user.role !== "employee" || req.user.status !== "rejected")
+    fail(404, "No rejected account is awaiting confirmation.");
+  const history = await Database.findOne(
+    { _id: databaseId, approvalHistory: { $elemMatch: { userId: req.user.id, decision: "rejected" } } },
+    { approvalHistory: 1 },
+  ).lean();
+  const record = history?.approvalHistory?.find(
+    (item) => item.userId === req.user.id && item.decision === "rejected",
+  );
+  if (!record) fail(404, "No rejection details are available.");
+  res.json({
+    ...safeUser(req.user),
+    decisionMessage: record.message,
+    decisionAt: record.decidedAt,
+  });
+}));
+app.post("/api/users/rejection/confirm", auth, asyncRoute(async (req, res) => {
+  if (req.user.role !== "employee" || req.user.status !== "rejected")
+    fail(404, "No rejected account is awaiting confirmation.");
+  const write = writeQueue.catch(() => {}).then(() => Database.findOneAndUpdate(
+    { _id: databaseId, users: { $elemMatch: { id: req.user.id, status: "rejected" } } },
+    {
+      $pull: {
+        users: { id: req.user.id },
+        registrations: { userId: req.user.id },
+        notifications: { recipientIds: req.user.id },
+      },
+      $set: { "approvalHistory.$[entry].userConfirmed": true },
+    },
+    {
+      arrayFilters: [{ "entry.userId": req.user.id, "entry.decision": "rejected" }],
+      returnDocument: "after",
+    },
+  ).lean());
+  writeQueue = write.catch(() => {});
+  const updated = await write;
+  if (!updated) fail(404, "No rejected account is awaiting confirmation.");
+  Object.assign(db, {
+    users: updated.users ?? [],
+    registrations: updated.registrations ?? [],
+    notifications: updated.notifications ?? [],
+    approvalHistory: updated.approvalHistory ?? [],
+  });
+  res.json({ ok: true });
+}));
 async function decideUser(req, res, status) {
   const user = db.users.find(
     (u) => u.id === req.params.id && u.status === "unapproved",
@@ -935,79 +989,264 @@ app.get(
     res.json(list.map(publicRegistration));
   }),
 );
-app.post("/api/registrations", auth, employee, (req, res) => {
-  const a = findActivity(req.body.activityId);
-  assertCanJoin(req.user.id, a);
-  const r = {
-    id: id("r"),
-    userId: req.user.id,
-    activityId: a.id,
-    registeredAt: new Date().toISOString(),
-    status: "registered",
-    cancelledAt: null,
-    checkedInAt: null,
-  };
-  db.registrations.push(r);
-  notifyUser(
-    req.user.id,
-    a,
-    "registration",
-    "Registration confirmed",
-    `You are registered for ${a.title} with ${a.ngoName}.`,
-  );
-  checkLastSlots(a);
-  persist();
-  res.status(201).json(publicRegistration(r));
-});
-app.put("/api/registrations/:id", auth, employee, (req, res) => {
-  const r = db.registrations.find(
-    (item) =>
-      item.id === req.params.id &&
-      item.userId === req.user.id &&
-      item.status === "registered",
-  );
-  if (!r) fail(404, "Registration not found.");
-  const current = findActivity(r.activityId);
-  if (Date.parse(current.cutoffAt) <= Date.now())
-    fail(403, "The registration cut-off has passed.");
-  const target = findActivity(req.body.activityId);
-  if (target.id === current.id) fail(400, "Choose a different activity.");
-  assertCanJoin(req.user.id, target, r.id);
-  r.activityId = target.id;
-  r.registeredAt = new Date().toISOString();
-  notifyUser(
-    req.user.id,
-    target,
-    "update",
-    "Registration changed",
-    `You moved to ${target.title} with ${target.ngoName}.`,
-  );
-  persist();
-  res.json(publicRegistration(r));
-});
-app.delete("/api/registrations/:id", auth, employee, (req, res) => {
-  const r = db.registrations.find(
-    (item) =>
-      item.id === req.params.id &&
-      item.userId === req.user.id &&
-      item.status === "registered",
-  );
-  if (!r) fail(404, "Registration not found.");
-  const a = findActivity(r.activityId);
-  if (Date.parse(a.cutoffAt) <= Date.now())
-    fail(403, "The registration cut-off has passed.");
-  r.status = "cancelled";
-  r.cancelledAt = new Date().toISOString();
-  notifyUser(
-    req.user.id,
-    a,
-    "cancellation",
-    "Registration cancelled",
-    `Your registration for ${a.title} was cancelled.`,
-  );
-  persist();
-  res.json({ cancelled: r.id });
-});
+app.post(
+  "/api/registrations",
+  auth,
+  employee,
+  asyncRoute(async (req, res) => {
+    const stored = await Database.findById(databaseId, {
+      users: 1,
+      activities: 1,
+      registrations: 1,
+      notifications: 1,
+      sentKeys: 1,
+    }).lean();
+    if (!stored) fail(503, "Registration data is unavailable.");
+    Object.assign(db, {
+      users: stored.users ?? [],
+      activities: stored.activities ?? [],
+      registrations: stored.registrations ?? [],
+      notifications: stored.notifications ?? [],
+      sentKeys: stored.sentKeys ?? [],
+    });
+
+    const activity = findActivity(req.body.activityId);
+    assertCanJoin(req.user.id, activity);
+    const registration = {
+      id: id("r"),
+      userId: req.user.id,
+      activityId: activity.id,
+      registeredAt: new Date().toISOString(),
+      status: "registered",
+      cancelledAt: null,
+      checkedInAt: null,
+    };
+    const notificationRecord = {
+      id: id("n"),
+      audience: "employee",
+      recipientIds: [req.user.id],
+      recipientLabel: req.user.name ?? "",
+      ngoName: activity.ngoName ?? null,
+      activityId: activity.id,
+      type: "registration",
+      title: "Registration confirmed",
+      message: `You are registered for ${activity.title} with ${activity.ngoName}.`,
+      urgent: false,
+      createdAt: new Date().toISOString(),
+      readBy: [],
+    };
+    const registeredCount = db.registrations.filter(
+      (item) => item.activityId === activity.id && item.status === "registered",
+    ).length;
+    if (registeredCount >= activity.maxParticipants)
+      fail(409, `${activity.title} is full.`);
+
+    const write = writeQueue.catch(() => {}).then(() =>
+      Database.findOneAndUpdate(
+        {
+          _id: databaseId,
+          activities: {
+            $elemMatch: {
+              id: activity.id,
+              maxParticipants: { $gt: registeredCount },
+              cutoffAt: { $gt: new Date().toISOString() },
+            },
+          },
+          registrations: {
+            $not: {
+              $elemMatch: {
+                userId: req.user.id,
+                activityId: activity.id,
+                status: "registered",
+              },
+            },
+          },
+        },
+        {
+          $push: {
+            registrations: registration,
+            notifications: notificationRecord,
+          },
+        },
+        { returnDocument: "after" },
+      ).lean(),
+    );
+    writeQueue = write.catch(() => {});
+    const updated = await write;
+    if (!updated) {
+      const latest = await Database.findById(databaseId, {
+        activities: 1,
+        registrations: 1,
+      }).lean();
+      const latestActivity = latest?.activities?.find(
+        (item) => item.id === activity.id,
+      );
+      if (!latestActivity) fail(404, "Activity not found.");
+      if (Date.parse(latestActivity.cutoffAt) <= Date.now())
+        fail(403, `Registration for ${latestActivity.title} has closed.`);
+      if (
+        (latest?.registrations ?? []).some(
+          (item) =>
+            item.userId === req.user.id &&
+            item.activityId === activity.id &&
+            item.status === "registered",
+        )
+      )
+        fail(409, "You are already registered for this activity.");
+      if (
+        (latest?.registrations ?? []).filter(
+          (item) => item.activityId === activity.id && item.status === "registered",
+        ).length >= latestActivity.maxParticipants
+      )
+        fail(409, `${latestActivity.title} is full.`);
+      fail(409, "Activity data changed. Please refresh and try again.");
+    }
+
+    db.registrations = updated.registrations ?? [];
+    db.notifications = updated.notifications ?? [];
+    const savedRegistration = db.registrations.find(
+      (item) => item.id === registration.id,
+    );
+    res.status(201).json(publicRegistration(savedRegistration));
+  }),
+);
+app.put(
+  "/api/registrations/:id",
+  auth,
+  employee,
+  asyncRoute(async (req, res) => {
+    const stored = await Database.findById(databaseId, {
+      users: 1, activities: 1, registrations: 1, notifications: 1,
+    }).lean();
+    if (!stored) fail(503, "Registration data is unavailable.");
+    Object.assign(db, {
+      users: stored.users ?? [], activities: stored.activities ?? [],
+      registrations: stored.registrations ?? [], notifications: stored.notifications ?? [],
+    });
+    const registration = db.registrations.find(item =>
+      item.id === req.params.id && item.userId === req.user.id && item.status === "registered",
+    );
+    if (!registration) fail(404, "Registration not found.");
+    const current = findActivity(registration.activityId);
+    if (Date.parse(current.cutoffAt) <= Date.now()) fail(403, "The registration cut-off has passed.");
+    const target = findActivity(req.body.activityId);
+    if (target.id === current.id) fail(400, "Choose a different activity.");
+    assertCanJoin(req.user.id, target, registration.id);
+    const conflictingActivityIds = db.activities.filter(activity =>
+      activity.id !== target.id &&
+      Date.parse(activity.startAt) < Date.parse(target.endAt) &&
+      Date.parse(activity.endAt) > Date.parse(target.startAt),
+    ).map(activity => activity.id);
+    const registeredCount = countFor(target.id);
+    const registeredAt = new Date().toISOString();
+    const notification = {
+      id: id("n"), audience: "employee", recipientIds: [req.user.id],
+      recipientLabel: req.user.name ?? "", ngoName: target.ngoName ?? null,
+      activityId: target.id, type: "update", title: "Registration changed",
+      message: `You moved to ${target.title} with ${target.ngoName}.`,
+      urgent: false, createdAt: registeredAt, readBy: [],
+    };
+    const capacityExpr = { $expr: { $let: {
+      vars: { activity: { $arrayElemAt: [{ $filter: {
+        input: "$activities", as: "activity", cond: { $eq: ["$$activity.id", target.id] },
+      } }, 0] } },
+      in: { $and: [
+        { $lt: [{ $size: { $filter: {
+          input: "$registrations", as: "item", cond: { $and: [
+            { $eq: ["$$item.activityId", target.id] }, { $eq: ["$$item.status", "registered"] },
+          ] },
+        } } }, "$$activity.maxParticipants"] },
+        { $gt: ["$$activity.cutoffAt", new Date().toISOString()] },
+      ] },
+    } } };
+    const write = writeQueue.catch(() => {}).then(() => Database.findOneAndUpdate(
+      {
+        _id: databaseId,
+        ...capacityExpr,
+        registrations: {
+          $elemMatch: { id: registration.id, userId: req.user.id, status: "registered", activityId: current.id },
+          $not: { $elemMatch: {
+            userId: req.user.id, status: "registered", id: { $ne: registration.id },
+            activityId: { $in: conflictingActivityIds },
+          } },
+        },
+      },
+      {
+        $set: {
+          "registrations.$.activityId": target.id,
+          "registrations.$.registeredAt": registeredAt,
+        },
+        $push: { notifications: notification },
+      },
+      { returnDocument: "after" },
+    ).lean());
+    writeQueue = write.catch(() => {});
+    const updated = await write;
+    if (!updated) {
+      const latest = await Database.findById(databaseId, { activities: 1, registrations: 1 }).lean();
+      const latestRegistration = latest?.registrations?.find(item => item.id === registration.id && item.userId === req.user.id && item.status === "registered");
+      if (!latestRegistration) fail(404, "Registration not found.");
+      if (Date.parse(latest?.activities?.find(item => item.id === current.id)?.cutoffAt ?? 0) <= Date.now()) fail(403, "The registration cut-off has passed.");
+      const latestTarget = latest?.activities?.find(item => item.id === target.id);
+      if (!latestTarget) fail(404, "Activity not found.");
+      if (Date.parse(latestTarget.cutoffAt) <= Date.now()) fail(403, `Registration for ${latestTarget.title} has closed.`);
+      if ((latest?.registrations ?? []).filter(item => item.activityId === target.id && item.status === "registered").length >= latestTarget.maxParticipants) fail(409, `${latestTarget.title} is full.`);
+      fail(409, "Registration data changed. Please refresh and try again.");
+    }
+    Object.assign(db, { activities: updated.activities ?? [], registrations: updated.registrations ?? [], notifications: updated.notifications ?? [] });
+    res.json(publicRegistration(db.registrations.find(item => item.id === registration.id)));
+  }),
+);
+app.delete(
+  "/api/registrations/:id",
+  auth,
+  employee,
+  asyncRoute(async (req, res) => {
+    const stored = await Database.findById(databaseId, { activities: 1, registrations: 1, notifications: 1 }).lean();
+    if (!stored) fail(503, "Registration data is unavailable.");
+    Object.assign(db, { activities: stored.activities ?? [], registrations: stored.registrations ?? [], notifications: stored.notifications ?? [] });
+    const registration = db.registrations.find(item =>
+      item.id === req.params.id && item.userId === req.user.id && item.status === "registered",
+    );
+    if (!registration) fail(404, "Registration not found.");
+    const activity = findActivity(registration.activityId);
+    if (Date.parse(activity.cutoffAt) <= Date.now()) fail(403, "The registration cut-off has passed.");
+    const cancelledAt = new Date().toISOString();
+    const notification = {
+      id: id("n"), audience: "employee", recipientIds: [req.user.id],
+      recipientLabel: req.user.name ?? "", ngoName: activity.ngoName ?? null,
+      activityId: activity.id, type: "cancellation", title: "Registration cancelled",
+      message: `Your registration for ${activity.title} was cancelled.`,
+      urgent: false, createdAt: cancelledAt, readBy: [],
+    };
+    const write = writeQueue.catch(() => {}).then(() => Database.findOneAndUpdate(
+      {
+        _id: databaseId,
+        activities: { $elemMatch: { id: activity.id, cutoffAt: { $gt: cancelledAt } } },
+        registrations: { $elemMatch: {
+          id: registration.id, userId: req.user.id, activityId: activity.id, status: "registered",
+        } },
+      },
+      {
+        $set: { "registrations.$.status": "cancelled", "registrations.$.cancelledAt": cancelledAt },
+        $push: { notifications: notification },
+      },
+      { returnDocument: "after" },
+    ).lean());
+    writeQueue = write.catch(() => {});
+    const updated = await write;
+    if (!updated) {
+      const latest = await Database.findById(databaseId, { activities: 1, registrations: 1 }).lean();
+      const latestRegistration = latest?.registrations?.find(item => item.id === registration.id && item.userId === req.user.id && item.status === "registered");
+      if (!latestRegistration) fail(404, "Registration not found.");
+      const latestActivity = latest?.activities?.find(item => item.id === activity.id);
+      if (!latestActivity || Date.parse(latestActivity.cutoffAt) <= Date.now()) fail(403, "The registration cut-off has passed.");
+      fail(409, "Registration data changed. Please refresh and try again.");
+    }
+    Object.assign(db, { registrations: updated.registrations ?? [], notifications: updated.notifications ?? [] });
+    res.json({ cancelled: registration.id });
+  }),
+);
 app.post(
   "/api/checkin",
   auth,
