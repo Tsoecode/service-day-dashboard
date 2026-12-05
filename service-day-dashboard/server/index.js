@@ -806,22 +806,41 @@ app.post(
     if (!activity) fail(404, "Activity not found.");
 
     if (!activity.qrToken || req.body.regenerate) {
-      activity.qrToken = `SDQR-${activity.id.toUpperCase()}-${randomBytes(24).toString("hex")}`;
+      const currentQrToken = activity.qrToken ?? null;
+      const newQrToken = `SDQR-${activity.id.toUpperCase()}-${randomBytes(24).toString("hex")}`;
       const filter = {
         _id: databaseId,
         activities: {
           $elemMatch: {
             id: activity.id,
-            qrToken: activity.qrToken ?? null,
+            qrToken: currentQrToken,
           },
         },
       };
       const updated = await Database.findOneAndUpdate(
         filter,
-        { $set: { "activities.$.qrToken": activity.qrToken } },
+        { $set: { "activities.$.qrToken": newQrToken } },
         { returnDocument: "after" },
       ).lean();
-      if (!updated) fail(409, "Activity changed while generating its QR code.");
+      if (!updated) {
+        const latest = await Database.findById(databaseId, {
+          activities: 1,
+          registrations: 1,
+        }).lean();
+        const latestActivity = latest?.activities?.find(
+          (item) => item.id === req.params.id,
+        );
+        if (!latestActivity) fail(404, "Activity not found.");
+        if (latestActivity.qrToken && !req.body.regenerate) {
+          Object.assign(db, {
+            activities: latest.activities ?? [],
+            registrations: latest.registrations ?? [],
+          });
+          res.json(publicActivity(latestActivity));
+          return;
+        }
+        fail(409, "Activity changed while generating its QR code. Please try again.");
+      }
       db.activities = updated.activities ?? [];
       db.registrations = updated.registrations ?? [];
       res.json(publicActivity(
