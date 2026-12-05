@@ -1173,70 +1173,24 @@ app.put(
   auth,
   asyncRoute(async (req, res) => {
     const userId = req.user.id;
-    const canReadAll = req.user.role === "admin";
-    writeQueue = writeQueue.catch(() => {})
-      .then(() =>
-        Database.findOneAndUpdate(
-          { _id: databaseId },
-          [
-            {
-              $set: {
-                notifications: {
-                  $map: {
-                    input: { $ifNull: ["$notifications", []] },
-                    as: "notification",
-                    in: {
-                      $cond: [
-                        {
-                          $and: [
-                            { $eq: ["$$notification.id", { $literal: req.params.id }] },
-                            {
-                              $or: [
-                                { $literal: canReadAll },
-                                { $eq: ["$$notification.recipientIds", "all"] },
-                                {
-                                  $in: [
-                                    { $literal: userId },
-                                    {
-                                      $cond: [
-                                        { $isArray: "$$notification.recipientIds" },
-                                        "$$notification.recipientIds",
-                                        [],
-                                      ],
-                                    },
-                                  ],
-                                },
-                              ],
-                            },
-                          ],
-                        },
-                        {
-                          $mergeObjects: [
-                            "$$notification",
-                            {
-                              readBy: {
-                                $setUnion: [
-                                  { $ifNull: ["$$notification.readBy", []] },
-                                  [{ $literal: userId }],
-                                ],
-                              },
-                            },
-                          ],
-                        },
-                        "$$notification",
-                      ],
-                    },
-                  },
-                },
-              },
-            },
-          ],
-          { returnDocument: "after" },
-        ).lean(),
+    const notification = db.notifications.find(
+      (item) => item.id === req.params.id,
+    );
+    if (
+      notification &&
+      (req.user.role === "admin" ||
+        notification.recipientIds === "all" ||
+        notification.recipientIds.includes(userId))
+    ) {
+      writeQueue = writeQueue.catch(() => {}).then(() =>
+        Database.updateOne(
+          { _id: databaseId, "notifications.id": notification.id },
+          { $addToSet: { "notifications.$.readBy": userId } },
+        ),
       );
-    const updated = await writeQueue;
-    if (!updated) fail(503, "Notification data is unavailable.");
-    db.notifications = updated.notifications ?? [];
+      await writeQueue;
+      notification.readBy = [...new Set([...(notification.readBy ?? []), userId])];
+    }
     res.json({ ok: true });
   }),
 );
@@ -1245,65 +1199,31 @@ app.post(
   auth,
   asyncRoute(async (req, res) => {
     const userId = req.user.id;
-    const canReadAll = req.user.role === "admin";
-    writeQueue = writeQueue.catch(() => {})
-      .then(() =>
-        Database.findOneAndUpdate(
-          { _id: databaseId },
-          [
-            {
-              $set: {
-                notifications: {
-                  $map: {
-                    input: { $ifNull: ["$notifications", []] },
-                    as: "notification",
-                    in: {
-                      $cond: [
-                        {
-                          $or: [
-                            { $literal: canReadAll },
-                            { $eq: ["$$notification.recipientIds", "all"] },
-                            {
-                              $in: [
-                                { $literal: userId },
-                                {
-                                  $cond: [
-                                    { $isArray: "$$notification.recipientIds" },
-                                    "$$notification.recipientIds",
-                                    [],
-                                  ],
-                                },
-                              ],
-                            },
-                          ],
-                        },
-                        {
-                          $mergeObjects: [
-                            "$$notification",
-                            {
-                              readBy: {
-                                $setUnion: [
-                                  { $ifNull: ["$$notification.readBy", []] },
-                                  [{ $literal: userId }],
-                                ],
-                              },
-                            },
-                          ],
-                        },
-                        "$$notification",
-                      ],
-                    },
-                  },
-                },
-              },
-            },
+    const filters = req.user.role === "admin"
+      ? [{ "notification.id": { $exists: true } }]
+      : [{
+          $or: [
+            { "notification.recipientIds": "all" },
+            { "notification.recipientIds": userId },
           ],
-          { returnDocument: "after" },
-        ).lean(),
-      );
-    const updated = await writeQueue;
-    if (!updated) fail(503, "Notification data is unavailable.");
-    db.notifications = updated.notifications ?? [];
+        }];
+    writeQueue = writeQueue.catch(() => {}).then(() =>
+      Database.updateOne(
+        { _id: databaseId },
+        { $addToSet: { "notifications.$[notification].readBy": userId } },
+        { arrayFilters: filters },
+      ),
+    );
+    await writeQueue;
+    for (const notification of db.notifications) {
+      if (
+        req.user.role === "admin" ||
+        notification.recipientIds === "all" ||
+        notification.recipientIds.includes(userId)
+      ) {
+        notification.readBy = [...new Set([...(notification.readBy ?? []), userId])];
+      }
+    }
     res.json({ ok: true });
   }),
 );
