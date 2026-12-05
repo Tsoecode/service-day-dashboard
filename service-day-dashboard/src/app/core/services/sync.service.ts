@@ -12,6 +12,7 @@ export class SyncService {
 
   readonly tick$: Observable<unknown> = merge(
     timer(0, POLL_INTERVAL_MS).pipe(filter(() => !document.hidden)),
+    fromEvent(document, 'visibilitychange').pipe(filter(() => !document.hidden)),
     this.manual$,
     fromEvent<StorageEvent>(window, 'storage').pipe(filter(e => e.key === 'sdd-db-v1'))
   ).pipe(share());
