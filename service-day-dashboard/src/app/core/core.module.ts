@@ -4,14 +4,11 @@ import {
   withInterceptors,
   withXhr,
 } from '@angular/common/http';
-import { mockBackendInterceptor } from './mock/mock-backend.interceptor';
-import { MockBackendService } from './mock/mock-backend.service';
 import {
   ActivityService,
   AuthService,
   CheckInService,
   ClockService,
-  DemoService,
   NotificationService,
   RegistrationService,
   SearchService,
@@ -33,10 +30,8 @@ import {
       withInterceptors([
         authErrorInterceptor,
         sessionInterceptor,
-        mockBackendInterceptor,
       ]),
     ),
-    MockBackendService,
     AuthService,
     SyncService,
     ClockService,
@@ -46,7 +41,6 @@ import {
     RegistrationService,
     NotificationService,
     CheckInService,
-    DemoService,
     UserService,
   ],
 })

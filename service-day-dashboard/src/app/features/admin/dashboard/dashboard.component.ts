@@ -4,7 +4,6 @@ import { getStatus, slotsLeft, utilisation } from '../../../core/models';
 import {
   ActivityService,
   ClockService,
-  DemoService,
   RegistrationService,
   SearchService,
 } from '../../../core/services';
@@ -91,14 +90,6 @@ export class AdminDashboardComponent {
     private registrations: RegistrationService,
     private clock: ClockService,
     private search: SearchService,
-    private demo: DemoService,
   ) {}
 
-  /**
-   * Resets the demonstration data after user confirmation.
-   */
-  resetDemo(): void {
-    if (confirm('Reset all prototype data to the original JSON seed?'))
-      this.demo.reset().subscribe(() => location.reload());
-  }
 }
