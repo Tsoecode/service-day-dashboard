@@ -339,25 +339,28 @@ function publicHistory(record) {
   const { decidedBy, ...publicFields } = record;
   return publicFields;
 }
-function auth(req, _res, next) {
+const auth = asyncRoute(async (req, _res, next) => {
+  const value = req.get("authorization") || "";
+  if (!value.startsWith("Bearer ")) fail(401, "Sign in to continue.");
+
+  let claims;
   try {
-    const value = req.get("authorization") || "";
-    if (!value.startsWith("Bearer ")) return fail(401, "Sign in to continue.");
-    const claims = jwt.verify(value.slice(7), JWT_SECRET, {
+    claims = jwt.verify(value.slice(7), JWT_SECRET, {
       issuer: "service-day-dashboard",
     });
-    const user = db.users.find((u) => u.id === claims.sub);
-    if (!user) return fail(401, "Account not found.");
-    req.user = user;
-    next();
-  } catch (error) {
-    next(
-      error instanceof HttpError
-        ? error
-        : new HttpError(401, "Session expired. Please sign in again."),
-    );
+  } catch {
+    fail(401, "Session expired. Please sign in again.");
   }
-}
+
+  await dbReady;
+  const stored = await Database.findById(databaseId, { users: 1 }).lean();
+  if (!stored) fail(503, "Account data is unavailable.");
+  db.users = stored.users ?? [];
+  const user = db.users.find((item) => item.id === claims.sub);
+  if (!user) fail(401, "Account not found.");
+  req.user = user;
+  next();
+});
 function admin(req, _res, next) {
   if (req.user.role !== "admin")
     return next(new HttpError(403, "Administrator access required."));
@@ -563,6 +566,9 @@ async function login(req, res, role) {
   const email = String(req.body.email ?? "")
     .trim()
     .toLowerCase();
+  const stored = await Database.findById(databaseId, { users: 1 }).lean();
+  if (!stored) fail(503, "Account data is unavailable.");
+  db.users = stored.users ?? [];
   const candidates = db.users.filter(
     (u) => u.email.toLowerCase() === email && u.role === role,
   );
@@ -630,7 +636,10 @@ app.post(
       jobTitle: jobTitle.trim(),
     };
     const updated = await Database.findOneAndUpdate(
-      { users: { $not: { $elemMatch: { email: normalizedEmail } } } },
+      {
+        _id: databaseId,
+        users: { $not: { $elemMatch: { email: normalizedEmail } } },
+      },
       { $push: { users: user } },
       { returnDocument: "after" },
     ).lean();
@@ -653,7 +662,7 @@ app.get(
   admin,
   asyncRoute(async (_req, res) => {
     await writeQueue;
-    const stored = await Database.findOne({}, { users: 1 }).lean();
+    const stored = await Database.findById(databaseId, { users: 1 }).lean();
     if (!stored) fail(500, "User data is unavailable.");
     res.json(
       stored.users
