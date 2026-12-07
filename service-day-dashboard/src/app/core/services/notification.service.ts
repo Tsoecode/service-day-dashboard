@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, catchError, EMPTY, map, shareReplay, switchMap, tap } from 'rxjs';
 import { AppNotification, BroadcastRequest, ReminderSettings } from '../models';
+import { AuthService } from './auth.service';
 import { SyncService } from './sync.service';
 import { ToastService } from './toast.service';
 
@@ -12,22 +13,25 @@ const API_BASE_URL = (globalThis as typeof globalThis & { __SERVICE_DAY_API_URL_
  */
 @Injectable()
 export class NotificationService {
-  readonly notifications$: Observable<AppNotification[]> = this.sync.tick$.pipe(
-    switchMap(() => this.http.get<AppNotification[]>(`${API_BASE_URL}/api/notifications`).pipe(
-      catchError((error: HttpErrorResponse) => {
-        this.toast.error(error.error?.message ?? 'Unable to refresh notifications.');
-        return EMPTY;
-      })
-    )),
-    shareReplay({ bufferSize: 1, refCount: false })
+  readonly notifications$: Observable<AppNotification[]> = this.auth.sessionState$.pipe(
+    switchMap(authenticated => authenticated ? this.sync.tick$.pipe(
+      switchMap(() => this.http.get<AppNotification[]>(`${API_BASE_URL}/api/notifications`).pipe(
+        catchError((error: HttpErrorResponse) => {
+          if (error.status === 401) return EMPTY;
+          this.toast.error(error.error?.message ?? 'Unable to refresh notifications.');
+          return EMPTY;
+        })
+      ))
+    ) : EMPTY),
+    shareReplay({ bufferSize: 1, refCount: true })
   );
 
-  readonly unreadCount$ = this.notifications$.pipe(map(list => list.filter(n => !n.read && n.audience === 'employee').length), shareReplay({ bufferSize: 1, refCount: false }));
+  readonly unreadCount$ = this.notifications$.pipe(map(list => list.filter(n => !n.read && n.audience === 'employee').length), shareReplay({ bufferSize: 1, refCount: true }));
 
 /**
  * Creates this class and sets up its dependencies.
  */
-    constructor(private http: HttpClient, private sync: SyncService, private toast: ToastService) {}
+    constructor(private http: HttpClient, private sync: SyncService, private toast: ToastService, private auth: AuthService) {}
 
 /**
  * Sends a notification to the audience selected in the request.

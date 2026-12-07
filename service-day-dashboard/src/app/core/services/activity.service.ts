@@ -24,6 +24,7 @@ export class ActivityService {
       switchMap(() => this.http.get<Activity[]>(`${API_BASE_URL}/api/activities`).pipe(
         tap(activities => { this.lastActivities = activities; this.lastActivitiesToken = this.auth.token; }),
         catchError((error: HttpErrorResponse) => {
+          if (error.status === 401) return EMPTY;
           this.toast.error(error.error?.message ?? 'Unable to refresh activities.');
           return this.lastActivities && this.auth.token === this.lastActivitiesToken ? of(this.lastActivities) : EMPTY;
         })

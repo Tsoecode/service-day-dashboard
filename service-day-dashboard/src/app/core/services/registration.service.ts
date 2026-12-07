@@ -24,6 +24,7 @@ export class RegistrationService {
       switchMap(() => this.http.get<Registration[]>(`${API_BASE_URL}/api/registrations`).pipe(
         tap(registrations => { this.lastRegistrations = registrations; this.lastRegistrationsToken = this.auth.token; }),
         catchError((error: HttpErrorResponse) => {
+          if (error.status === 401) return EMPTY;
           this.toast.error(error.error?.message ?? 'Unable to refresh registrations.');
           return this.lastRegistrations && this.auth.token === this.lastRegistrationsToken ? of(this.lastRegistrations) : EMPTY;
         })

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable, map, tap } from 'rxjs';
+import { BehaviorSubject, Observable, distinctUntilChanged, map, tap } from 'rxjs';
 import { LoginRequest, RegisterRequest, Session, User } from '../models';
 
 const SESSION_KEY = 'sdd-session';
@@ -12,6 +12,10 @@ const API_BASE_URL = (globalThis as typeof globalThis & { __SERVICE_DAY_API_URL_
 @Injectable()
 export class AuthService {
   private readonly session$ = new BehaviorSubject<Session | null>(this.restore());
+  readonly sessionState$ = this.session$.pipe(
+    map(session => !!session?.token),
+    distinctUntilChanged()
+  );
   readonly user$: Observable<User | null> = this.session$.pipe(map(s => s?.user ?? null));
 
 /**
