@@ -262,7 +262,14 @@ function persist() {
             ...Object.fromEntries(
               Object.entries(snapshot)
                 .filter(
-                  ([key]) => !["activities", "registrations", "notifications"].includes(key),
+                  ([key]) =>
+                    ![
+                      "users",
+                      "approvalHistory",
+                      "activities",
+                      "registrations",
+                      "notifications",
+                    ].includes(key),
                 )
                 .map(([key, value]) => [key, { $literal: value }]),
             ),
@@ -671,27 +678,59 @@ app.get(
     );
   }),
 );
-app.get("/api/users/approval-history", auth, admin, (_req, res) =>
-  res.json((db.approvalHistory ?? []).map(publicHistory)),
+app.get(
+  "/api/users/approval-history",
+  auth,
+  admin,
+  asyncRoute(async (_req, res) => {
+    const stored = await Database.findById(databaseId, {
+      approvalHistory: 1,
+    }).lean();
+    if (!stored) fail(500, "Approval history is unavailable.");
+    res.json((stored.approvalHistory ?? []).map(publicHistory));
+  }),
 );
-app.delete("/api/users/approval-history/:id", auth, admin, (req, res) => {
-  const record = db.approvalHistory?.find((item) => item.id === req.params.id);
-  if (record) {
-    db.users = db.users.filter((user) => user.id !== record.userId);
-    db.registrations = db.registrations.filter(
-      (r) => r.userId !== record.userId,
+app.delete(
+  "/api/users/approval-history/:id",
+  auth,
+  admin,
+  asyncRoute(async (req, res) => {
+    const stored = await Database.findById(databaseId, {
+      approvalHistory: 1,
+    }).lean();
+    const record = stored?.approvalHistory?.find(
+      (item) => item.id === req.params.id,
     );
-    db.notifications = db.notifications.filter(
-      (n) =>
-        n.recipientIds === "all" || !n.recipientIds.includes(record.userId),
-    );
-    db.approvalHistory = db.approvalHistory.filter(
-      (item) => item.id !== record.id,
-    );
-  }
-  persist();
-  res.json({ ok: true });
-});
+    if (record) {
+      const updated = await Database.findOneAndUpdate(
+        {
+          _id: databaseId,
+          approvalHistory: {
+            $elemMatch: { id: record.id, userId: record.userId },
+          },
+        },
+        {
+          $pull: {
+            approvalHistory: { id: record.id },
+            users: { id: record.userId },
+            registrations: { userId: record.userId },
+            notifications: {
+              recipientIds: { $ne: "all", $in: [record.userId] },
+            },
+          },
+        },
+        { returnDocument: "after" },
+      ).lean();
+      if (updated) {
+        db.users = updated.users ?? [];
+        db.approvalHistory = updated.approvalHistory ?? [];
+        db.registrations = updated.registrations ?? [];
+        db.notifications = updated.notifications ?? [];
+      }
+    }
+    res.json({ ok: true });
+  }),
+);
 app.post("/api/users/:id/approve", auth, admin, (req, res) =>
   decideUser(req, res, "approved"),
 );
@@ -770,10 +809,31 @@ async function decideUser(req, res, status) {
   };
   const updated = await Database.findOneAndUpdate(
     { users: { $elemMatch: { id: user.id, status: "unapproved" } } },
-    {
-      $set: { "users.$": updatedUser },
-      $push: { approvalHistory: { $each: [historyRecord], $position: 0 } },
-    },
+    [
+      {
+        $set: {
+          users: {
+            $map: {
+              input: "$users",
+              as: "storedUser",
+              in: {
+                $cond: [
+                  { $eq: ["$$storedUser.id", { $literal: user.id }] },
+                  { $literal: updatedUser },
+                  "$$storedUser",
+                ],
+              },
+            },
+          },
+          approvalHistory: {
+            $concatArrays: [
+              { $literal: [historyRecord] },
+              { $ifNull: ["$approvalHistory", []] },
+            ],
+          },
+        },
+      },
+    ],
     { returnDocument: "after" },
   ).lean();
   if (!updated) fail(404, "Pending user not found.");
@@ -796,17 +856,34 @@ async function decideUser(req, res, status) {
   await persist();
   res.json(safeUser(updatedUser));
 }
-app.delete("/api/users/:id", auth, admin, (req, res) => {
-  const target = db.users.find((u) => u.id === req.params.id);
-  if (!target || target.role === "admin") fail(404, "Employee not found.");
-  db.users = db.users.filter((u) => u.id !== target.id);
-  db.registrations = db.registrations.filter((r) => r.userId !== target.id);
-  db.notifications = db.notifications.filter(
-    (n) => n.recipientIds === "all" || !n.recipientIds.includes(target.id),
-  );
-  persist();
-  res.json({ ok: true });
-});
+app.delete(
+  "/api/users/:id",
+  auth,
+  admin,
+  asyncRoute(async (req, res) => {
+    const stored = await Database.findById(databaseId, { users: 1 }).lean();
+    const target = stored?.users?.find((user) => user.id === req.params.id);
+    if (!target || target.role === "admin") fail(404, "Employee not found.");
+    const updated = await Database.findOneAndUpdate(
+      { _id: databaseId, users: { $elemMatch: { id: target.id } } },
+      {
+        $pull: {
+          users: { id: target.id },
+          registrations: { userId: target.id },
+          notifications: {
+            recipientIds: { $ne: "all", $in: [target.id] },
+          },
+        },
+      },
+      { returnDocument: "after" },
+    ).lean();
+    if (!updated) fail(404, "Employee not found.");
+    db.users = updated.users ?? [];
+    db.registrations = updated.registrations ?? [];
+    db.notifications = updated.notifications ?? [];
+    res.json({ ok: true });
+  }),
+);
 app.get(
   "/api/activities",
   auth,
